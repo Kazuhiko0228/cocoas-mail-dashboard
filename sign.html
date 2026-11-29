@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/png" href="img/icon_miralink.png">
+<title>契約書の確認と同意｜Miralink</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* メールのリンクから開く、契約書の確認と同意の画面です（2026-11-29 安田さんのご判断）。
+   ログインはしません。リンクの札（?t=）だけで、その園に送った書類が開きます。
+   見た目は Miralink（青紫と丸ゴシック）にそろえています。スマホで読む人がいちばん多い想定です */
+:root{
+  color-scheme: light;
+  --main:#5128C8; --main-deep:#3B1A9A; --main-pale:#F1ECFC;
+  --ink:#1F1B2D; --muted:#6B6780; --line:#E3DEF0; --paper:#F7F6FB; --white:#fff;
+  --ok:#2E8B57; --ok-pale:#EAF6EF; --err:#C0392B; --err-pale:#FCEDEB;
+  --font:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Kaku Gothic ProN","Yu Gothic",YuGothic,"Noto Sans JP",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{overflow-x:hidden}
+body{font-family:var(--font);background:var(--paper);color:var(--ink);line-height:1.8;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit}
+a{color:var(--main)}
+:focus-visible{outline:2px solid var(--main);outline-offset:2px;border-radius:4px}
+header{background:var(--white);border-bottom:1px solid var(--line)}
+.hbar{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:0 16px;height:58px}
+.hbar img{height:22px;width:auto;display:block}
+.hbar span{font-size:12.5px;color:var(--muted);margin-left:auto}
+main{max-width:760px;margin:0 auto;padding:20px 16px 60px}
+.card{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:22px}
+.card+.card{margin-top:14px}
+h1{font-size:20px;line-height:1.5;font-weight:700}
+h2{font-size:16px;font-weight:700;margin-bottom:8px}
+.sub{font-size:13px;color:var(--muted);margin-top:6px}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+/* 何通目か */
+.prog{font-size:12.5px;font-weight:700;color:var(--main);margin-bottom:6px}
+.steps{list-style:none;display:grid;gap:6px;margin-top:12px}
+.steps li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--white)}
+.steps li.now{border-color:var(--main);background:var(--main-pale)}
+.steps li .t{flex:1;min-width:0;overflow-wrap:anywhere}
+.chip{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:99px;white-space:nowrap}
+.chip.ok{background:var(--ok-pale);color:var(--ok)}
+.chip.now{background:var(--main);color:#fff}
+.chip.wait{background:#EEECF3;color:var(--muted)}
+/* 本文の枠。最後まで読むと下の欄が使えるようになる */
+.doc{border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-height:58vh;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  font-size:13.5px;line-height:1.9;margin-top:12px;background:#FCFBFE;overflow-wrap:anywhere}
+.doc p{margin:0 0 8px}
+.doc h4{font-size:14px;margin:14px 0 6px}
+.doc .s{font-size:12px;color:var(--muted)}
+.doc .end{text-align:center;color:var(--muted);font-size:12px;margin-top:16px}
+.doc label.pick{display:flex;gap:8px;align-items:flex-start;margin:0 0 6px}
+.readhint{font-size:12.5px;color:var(--main-deep);background:var(--main-pale);border-radius:8px;padding:8px 12px;margin-top:10px}
+.readhint.done{color:var(--ok);background:var(--ok-pale)}
+.form{margin-top:16px;transition:opacity .2s}
+.form.locked{opacity:.4;pointer-events:none}
+.form h3{font-size:14px;margin:0 0 8px}
+.ck{display:flex;gap:10px;align-items:flex-start;font-size:13px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;cursor:pointer;background:var(--white)}
+.ck input{width:18px;height:18px;margin-top:3px;flex:none;accent-color:var(--main)}
+.ck span{flex:1;min-width:0}
+.ck.auth{border-color:#CFC4EE}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.f label{display:block;font-size:12.5px;font-weight:700;margin-bottom:4px}
+.f input{width:100%;border:1px solid #CFC9DE;border-radius:10px;padding:10px 12px;font-size:16px;background:#fff}
+.f input:focus{border-color:var(--main);outline:none;box-shadow:0 0 0 3px rgba(81,40,200,.15)}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.btn{appearance:none;border:1px solid var(--main);background:#fff;color:var(--main);border-radius:12px;padding:11px 18px;font-weight:700;font-size:14.5px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.pri{background:var(--main);color:#fff}
+.btn.pri:hover{background:var(--main-deep)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.wide{width:100%}
+.msg{font-size:12.5px;min-height:18px;margin-top:8px}
+.msg.ng{color:var(--err)}
+.note{font-size:11.5px;color:var(--muted);margin-top:14px;line-height:1.8}
+.done{text-align:center;padding:30px 22px}
+.done .mark{width:54px;height:54px;border-radius:50%;background:var(--ok-pale);color:var(--ok);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;margin:0 auto 12px}
+.done.bad .mark{background:var(--err-pale);color:var(--err)}
+.done p{font-size:14px;margin-top:8px}
+.done .btns{justify-content:center}
+.contact{font-size:13px;margin-top:14px;padding:12px;border-radius:10px;background:var(--paper);overflow-wrap:anywhere}
+@media (max-width:520px){
+  .card{padding:18px 16px}
+  .fields{grid-template-columns:1fr}
+  h1{font-size:18px}
+  .doc{font-size:13px;padding:12px}
+}
+</style>
+</head>
+<body>
+<header><div class="hbar"><img src="img/logo_miralink.png" alt="Miralink"><span>契約書の確認と同意</span></div></header>
+<main id="app"><div class="card"><div class="muted">読み込んでいます…</div></div></main>
+<script>
+(function(){
+  /* 本番の API。ためすときは ?api=http://127.0.0.1:8877 を付けると、そちらへ向きます（apply.html と同じ作り） */
+  var API_BASE=(function(){
+    var m=/[?&]api=([^&]+)/.exec(location.search);
+    return m?decodeURIComponent(m[1]).replace(/\/+$/,''):'https://cocoas-api-production.up.railway.app';
+  })();
+  var TOKEN=(function(){
+    var m=/[?&]t=([^&]+)/.exec(location.search);
+    return m?decodeURIComponent(m[1]):'';
+  })();
+  var CONTACT='vista.remi2026@gmail.com';
+  /* サーバが同意の文言を返さないときの控え。サーバ（agree.js の CONSENT_TEXT）と同じ文 */
+  var CONSENT_FALLBACK='私は、上記の全文を確認し、重要な条件に同意します。私には、この施設を代表してこの契約を結ぶ権限があります。';
+
+  var app=document.getElementById('app');
+  var S={bundle:null,cur:null,justSigned:null,signer:{name:'',title:''}};
+
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function pad(n){return (n<10?'0':'')+n;}
+  /* 日時は日本の時刻で「2026年12月13日 15:04」の形に */
+  function fmtAt(iso){
+    if(!iso)return '';
+    var d=new Date(iso);if(isNaN(d.getTime()))return String(iso);
+    var j=new Date(d.getTime()+9*3600*1000);
+    return j.getUTCFullYear()+'年'+(j.getUTCMonth()+1)+'月'+j.getUTCDate()+'日 '+pad(j.getUTCHours())+':'+pad(j.getUTCMinutes());
+  }
+  function fmtDay(iso){var t=fmtAt(iso);return t.replace(/\s.*$/,'');}
+
+  function api(method,path,body){
+    var opt={method:method,headers:{}};
+    if(body){opt.headers['Content-Type']='application/json';opt.body=JSON.stringify(body);}
+    return fetch(API_BASE+path,opt).then(function(r){
+      return r.json().catch(function(){return {};}).then(function(j){
+        if(!r.ok){var e=new Error(j.error||('通信に失敗しました（'+r.status+'）'));e.status=r.status;e.code=j.code||'';throw e;}
+        return j;
+      });
+    });
+  }
+  function signPath(){return '/sign/'+encodeURIComponent(TOKEN);}
+  function pdfUrl(id){return API_BASE+signPath()+'/docs/'+encodeURIComponent(id)+'/pdf';}
+  function docs(){return (S.bundle&&S.bundle.docs)||[];}
+  function isSigned(d){return d&&(d.status==='signed'||!!d.signedAt);}
+  function firstOpen(){var L=docs();for(var i=0;i<L.length;i++){if(!isSigned(L[i]))return L[i];}return null;}
+  function docById(id){var L=docs();for(var i=0;i<L.length;i++){if(String(L[i].id)===String(id))return L[i];}return null;}
+  function indexOf(d){var L=docs();for(var i=0;i<L.length;i++){if(L[i]===d)return i;}return -1;}
+  /* 重要な条件の文。サーバの書き方が text でも label でも読めるようにしておく */
+  function checkText(c){return c.text||c.label||'';}
+  /* 文書の指紋。表示している版に同意したことを、サーバが照らし合わせる */
+  function docHash(d){return d.hash||d.docHash||d.documentHash||d.document_hash||'';}
+
+  /* 契約書の本文を、締結済みPDFと同じ順に並べる（宛名・会社・前文・表・条・料金表・選ぶ欄・付記）。
+     サーバ（agree.js の docLines）と同じ並びです。片方だけ変えると、読んだものとPDFの順が食い違う */
+  function bodyHTML(b,form){
+    var h='';
+    function P(t,cls){h+='<p'+(cls?' class="'+cls+'"':'')+'>'+esc(t)+'</p>';}
+    function H(t){h+='<h4>'+esc(t)+'</h4>';}
+    if(b.to)P(b.to);
+    if(b.company&&b.company.name)P(b.company.name+(b.company.regNo?'（登録番号 '+b.company.regNo+'）':''),'s');
+    if(b.lead)P(b.lead);
+    if(b.intro)P(b.intro);
+    (b.info||[]).forEach(function(x){P(x[0]+'：'+x[1]);});
+    (b.tables||[]).forEach(function(tb){H(tb.h);(tb.rows||[]).forEach(function(r){P(r.label+'　'+r.yen);});
+      if(tb.total)P('合計（税別）'+tb.total.net+'　消費税 '+tb.total.tax+'　税込 '+tb.total.gross);});
+    (b.arts||[]).forEach(function(a,i){H('第'+(i+1)+'条（'+a.h+'）');(a.b||[]).forEach(function(x,j){P(((a.b.length>1)?(j+1)+'. ':'')+x);});});
+    if(b.plans&&b.plans.length){H('料金表');b.plans.forEach(function(x){P(x.plan+'　'+x.monthly+(x.seat?'　'+x.seat:''));});}
+    (b.checks||[]).forEach(function(c,ci){H(c.h);(c.items||[]).forEach(function(x,xi){
+      if(form)h+='<label class="pick"><input type="checkbox" data-pick="'+ci+'-'+xi+'"><span>'+esc(x)+'</span></label>';
+      else P('□ '+x);});});
+    (b.tail||[]).forEach(function(a){H(a.h);(a.b||[]).forEach(function(x){P(x);});});
+    return h+'<div class="end">― ここまで ―</div>';
+  }
+
+  /* 一斉送付のときの、書類の並びと進み具合 */
+  function stepsHTML(now){
+    var L=docs();if(L.length<2)return '';
+    return '<ul class="steps">'+L.map(function(d,i){
+      var signed=isSigned(d),cur=(now&&d===now);
+      return '<li class="'+(cur?'now':'')+'"><span class="t">'+(i+1)+'. '+esc(d.title)+'</span>'
+        +(signed?'<span class="chip ok">締結済み</span><a class="small" href="'+esc(pdfUrl(d.id))+'" target="_blank" rel="noopener">PDF</a>'
+          :cur?'<span class="chip now">いまの書類</span>':'<span class="chip wait">これから</span>')+'</li>';
+    }).join('')+'</ul>';
+  }
+  function headHTML(){
+    var b=S.bundle||{},sc=(b.school&&b.school.name)||'';
+    return '<div class="card"><h1>'+(sc?esc(sc)+' さま':'契約書のご確認')+'</h1>'
+      +'<div class="sub">Miralink の運営（合同会社Vista）からお送りした書類です。全文をお読みのうえ、ご同意ください。ログインは要りません。'
+      +(b.expiresAt?'<br>このリンクは '+esc(fmtDay(b.expiresAt))+' まで使えます。':'')+'</div>'
+      +stepsHTML(S.cur)+'</div>';
+  }
+
+  /* 1通の書類を出す */
+  function showDoc(d){
+    S.cur=d;S.justSigned=null;
+    var L=docs(),i=indexOf(d),b=d.body||{},chk=d.checks||[];
+    var consent=(d.consent&&d.consent.text)||CONSENT_FALLBACK;
+    var form=!!(d.form||d.kind==='consent');
+    var h=headHTML()+'<div class="card">'
+      +(L.length>1?'<div class="prog">全'+L.length+'通のうち'+(i+1)+'通目</div>':'')
+      +'<h2 style="font-size:18px;">'+esc(d.title)+'（第'+esc(d.version)+'版）</h2>';
+    if(isSigned(d)){
+      h+='<div class="readhint done">この書類は締結済みです'+(d.signedAt?'（'+esc(fmtAt(d.signedAt))+'）':'')+'。</div>'
+        +'<div class="btns"><a class="btn pri" href="'+esc(pdfUrl(d.id))+'" target="_blank" rel="noopener">締結済みの書類（PDF）を開く</a>'
+        +(firstOpen()?'<button class="btn" id="goNext">次の書類へ</button>':'')+'</div></div>';
+      app.innerHTML=h;wireNext();window.scrollTo(0,0);return;
+    }
+    h+='<div class="readhint" id="readHint">下の枠を最後までお読みください。最後まで表示すると、同意の欄が使えるようになります。</div>'
+      +'<div class="doc" id="docBox">'+bodyHTML(b,form)+'</div>'
+      +'<div class="form locked" id="agForm">'
+      +(chk.length?'<h3>重要な条件の確認</h3>'+chk.map(function(c){return '<label class="ck"><input type="checkbox" data-chk="'+esc(c.key)+'"><span>'+esc(checkText(c))+'</span></label>';}).join(''):'')
+      +'<label class="ck auth"><input type="checkbox" id="agAuth"><span>'+esc(consent)+'</span></label>'
+      +'<div class="fields"><div class="f"><label for="agName">氏名</label><input id="agName" maxlength="60" autocomplete="name" value="'+esc(S.signer.name)+'"></div>'
+      +'<div class="f"><label for="agTitle">役職（例：園長・理事長）</label><input id="agTitle" maxlength="60" autocomplete="organization-title" value="'+esc(S.signer.title)+'"></div></div>'
+      +'<div class="btns"><button class="btn pri wide" id="agGo" disabled>同意して締結する</button></div>'
+      +'<div class="msg" id="agMsg"></div></div>'
+      +'<div class="note">この同意は「同意と証跡」による締結です。誰が・いつ・どの版に同意したかと、文書の指紋を記録し、締結済みの書類（PDF）をメールでもお送りします。</div>'
+      +'</div>';
+    app.innerHTML=h;window.scrollTo(0,0);
+    var box=document.getElementById('docBox'),fm=document.getElementById('agForm'),go=document.getElementById('agGo'),hint=document.getElementById('readHint');
+    var read=false;
+    function unlock(){
+      if(read)return;
+      if(box.scrollTop+box.clientHeight>=box.scrollHeight-8){
+        read=true;fm.className='form';go.disabled=false;
+        hint.className='readhint done';hint.textContent='最後までお読みいただきました。下の欄をご確認ください。';
+      }
+    }
+    box.addEventListener('scroll',unlock);
+    window.addEventListener('resize',unlock);
+    setTimeout(unlock,300);
+    go.onclick=function(){
+      var msg=document.getElementById('agMsg');
+      var checks=[].map.call(fm.querySelectorAll('[data-chk]:checked'),function(x){return x.getAttribute('data-chk');});
+      var name=document.getElementById('agName').value.replace(/^\s+|\s+$/g,''),title=document.getElementById('agTitle').value.replace(/^\s+|\s+$/g,'');
+      var auth=document.getElementById('agAuth').checked;
+      msg.className='msg ng';
+      if(checks.length<chk.length){msg.textContent='確認していない条件があります。すべてにチェックを入れてください。';return;}
+      if(!auth){msg.textContent='契約を結ぶ権限があることを確かめて、チェックを入れてください。';return;}
+      if(name.length<2||!title){msg.textContent='氏名と役職を入れてください。';return;}
+      var body={signerName:name,signerTitle:title,authorityOk:true,checks:checks,docHash:docHash(d),viewedToEnd:read};
+      /* 掲載同意書は、選んだ項目も一緒に送る（ログインしての同意と同じ形） */
+      if(form){var picks={};[].forEach.call(box.querySelectorAll('[data-pick]'),function(x){picks[x.getAttribute('data-pick')]=!!x.checked;});body.picks=picks;}
+      S.signer={name:name,title:title};
+      go.disabled=true;msg.className='msg muted';msg.textContent='記録しています…';
+      api('POST',signPath()+'/docs/'+encodeURIComponent(d.id)+'/accept',body).then(function(j){
+        var nd=j.doc||{};
+        d.status='signed';d.signedAt=nd.signedAt||nd.signed_at||new Date().toISOString();d.pdf=true;
+        var next=(j.next!=null)?docById(j.next):firstOpen();
+        showSigned(d,next);
+      }).catch(function(e){
+        if(e.status===404&&(e.code==='link'||e.code==='expired')){showBad(e.code,e.message);return;}
+        go.disabled=false;msg.className='msg ng';
+        msg.textContent=e.code==='stale'?'表示している書類が最新ではありません。お手数ですが、この画面を開き直してください。':e.message;
+      });
+    };
+  }
+
+  /* 1通を締結したあと */
+  function showSigned(d,next){
+    S.cur=next||null;S.justSigned=d;
+    if(!next){showDone();return;}
+    var L=docs(),i=indexOf(next);
+    app.innerHTML=headHTML()+'<div class="card done"><div class="mark">✓</div><h1>「'+esc(d.title)+'」を締結しました</h1>'
+      +'<p class="muted">'+esc(fmtAt(d.signedAt))+'</p>'
+      +'<p>締結済みの書類（PDF）は、メールでもお送りしています。</p>'
+      +'<div class="btns"><a class="btn" href="'+esc(pdfUrl(d.id))+'" target="_blank" rel="noopener">PDFを開く</a>'
+      +'<button class="btn pri" id="goNext">次の書類へ（'+(i+1)+'通目／全'+L.length+'通）</button></div></div>';
+    wireNext();window.scrollTo(0,0);
+  }
+  function wireNext(){var b=document.getElementById('goNext');if(b)b.onclick=function(){var n=S.cur&&!isSigned(S.cur)?S.cur:firstOpen();if(n)showDoc(n);else showDone();};}
+
+  /* すべて済んだ */
+  function showDone(){
+    S.cur=null;
+    var L=docs();
+    app.innerHTML='<div class="card done"><div class="mark">✓</div><h1>'+(L.length>1?'すべての書類の締結が終わりました':'締結が終わりました')+'</h1>'
+      +'<p>締結済みの書類はメールでもお送りしています。</p>'
+      +'<ul class="steps" style="text-align:left;margin-top:18px;">'+L.map(function(d){
+        return '<li><span class="t">'+esc(d.title)+'（第'+esc(d.version)+'版）<br><span class="small muted">締結 '+esc(fmtAt(d.signedAt))+'</span></span>'
+          +'<a class="btn" style="padding:7px 12px;font-size:13px;" href="'+esc(pdfUrl(d.id))+'" target="_blank" rel="noopener">PDF</a></li>';}).join('')+'</ul>'
+      +'<p class="small muted" style="margin-top:16px;">この画面は閉じてかまいません。</p></div>';
+    window.scrollTo(0,0);
+  }
+
+  /* 使えないリンク（札が無い・違う・取り消し済み）と、期限切れ */
+  function showBad(code,text){
+    var exp=code==='expired';
+    app.innerHTML='<div class="card done bad"><div class="mark">!</div>'
+      +'<h1>'+(exp?'このリンクは期限が切れています':'このリンクは使えません')+'</h1>'
+      +'<p>'+(exp?'リンクは送ってから14日間使えます。お手数ですが、運営に新しいリンクをお求めください。'
+        :'新しいリンクをお送りしたため古いリンクが使えなくなったか、リンクの一部が欠けている可能性があります。届いたメールのリンクをもう一度開くか、運営にお問い合わせください。')+'</p>'
+      +'<div class="contact">お問い合わせ：Miralink 運営事務局（合同会社Vista）<br><a href="mailto:'+CONTACT+'">'+CONTACT+'</a></div>'
+      +'</div>';
+    if(text&&!exp&&text.indexOf('使えません')<0)app.querySelector('p').textContent=text;
+  }
+  function showNetErr(msg){
+    app.innerHTML='<div class="card done bad"><div class="mark">!</div><h1>読み込めませんでした</h1>'
+      +'<p>'+esc(msg)+'</p><div class="btns"><button class="btn pri" id="retry">もう一度読み込む</button></div>'
+      +'<div class="contact">続くときは：<a href="mailto:'+CONTACT+'">'+CONTACT+'</a></div></div>';
+    document.getElementById('retry').onclick=load;
+  }
+
+  function load(){
+    if(!TOKEN){showBad('link');return;}
+    app.innerHTML='<div class="card"><div class="muted">読み込んでいます…</div></div>';
+    api('GET',signPath()).then(function(j){
+      S.bundle=j||{};
+      if(!docs().length){showBad('link');return;}
+      var d=firstOpen();
+      if(d)showDoc(d);else showDone();
+    }).catch(function(e){
+      if(e.status===404||e.code==='link'||e.code==='expired'){showBad(e.code==='expired'?'expired':'link',e.message);return;}
+      showNetErr(e.message||'通信に失敗しました。');
+    });
+  }
+  load();
+})();
+</script>
+</body>
+</html>

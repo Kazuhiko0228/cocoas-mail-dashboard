@@ -2883,7 +2883,8 @@ function agreeAdminHTML(){
     var cur=L.filter(function(d){return d.kind===k[0]&&d.status!=='superseded'&&d.status!=='expired';})[0]||null;
     var st=!cur?['まだ送っていない','']:cur.status==='signed'?['同意済み','ok']:cur.status==='viewed'?['管理者が確認中','info']:cur.status==='declined'?['断られた','bad']:['送った・未確認','info'];
     return '<div class="agRow"><span style="flex:1;min-width:220px;"><b>'+esc(k[1])+'</b><div class="hint" style="margin:0;">'+esc(k[2])
-      +(cur?'　／　第'+esc(cur.version)+'版・'+esc(fmtAt(cur.signedAt||cur.viewedAt||cur.sentAt)):'')+'</div></span>'
+      +(cur?'　／　第'+esc(cur.version)+'版・'+esc(fmtAt(cur.signedAt||cur.viewedAt||cur.sentAt)):'')+'</div>'
+      +agLinkLine(cur)+'</span>'
       +'<span class="chip '+st[1]+'">'+st[0]+'</span>'
       /* 送る前に文面を確かめる（2026-10-11）。契約・請求タブの「契約書をつくる」と同じ中身 */
       +'<button class="btn sec sm" data-doc="'+k[0]+'">中身を見る</button>'
@@ -2892,24 +2893,83 @@ function agreeAdminHTML(){
         :'<button class="btn sec sm" data-agk="'+k[0]+'" data-agn="'+esc(k[1])+'">送り直す</button>')+'</div>';
   }).join('');
   return '<div class="card"><h3 style="font-size:16px;">契約書を送る</h3>'
-    +'<div style="color:var(--ink2);margin-bottom:10px;">管理者が Miralink の画面で読んで同意します。<b>利用契約書と覚書の2つ</b>に同意がそろうと、導入の「契約書と覚書」が自動で済になります。</div>'
+    +'<div style="color:var(--ink2);margin-bottom:10px;">送り先のメールに届くリンクから、ログインせずに読んで同意できます（Miralink にログインして同意することもできます）。<b>利用契約書と覚書の2つ</b>に同意がそろうと、導入の「契約書と覚書」が自動で済になります。</div>'
     /* ★送り先は申込のメールを出すだけで保存されず、直しても描き直すと戻っていた（2026-11-08 安田さん「保存ボタンがほしい」） */
     +'<div class="f" style="max-width:620px;"><label>送り先（管理者のメール）</label><div class="row" style="margin:0;"><input id="agEmail" type="email" style="flex:1;min-width:220px;" value="'+esc(a.defaultEmail||'')+'" placeholder="info@example.jp">'
     +'<button class="btn sec sm" id="agEmailSave">保存する</button><span class="msg" id="agEm"></span></div>'
-    +'<div class="hint">'+(a.emailSaved?'保存した送り先です。':'申込のメールです（まだ保存していません）。')+'お知らせと確認コードがここに届きます。送ると、この送り先が保存されます。</div></div>'
+    /* 2026-11-29 安田さんのご判断：ログインせず、メールのリンクから同意できるようにした。確認コードは使わない */
+    +'<div class="hint">'+(a.emailSaved?'保存した送り先です。':'申込のメールです（まだ保存していません）。')+'お知らせ・締結のリンク・締結済みの書類がここに届きます。ログインは要りません。送ると、この送り先が保存されます。</div></div>'
     +rows+'<span class="msg" id="agM"></span>'
+    +agBulkHTML(L)
     +'<div class="hint" style="margin-top:10px;">送った書類は、あとから書き換えられません。内容を直すときは、直した書類をあらためて送ってください。</div>'
     +(L.length?'<details style="margin-top:12px;"><summary style="cursor:pointer;font-weight:700;font-size:13px;">送った書類の記録（版・同意した人・指紋）</summary><div class="tw" style="margin-top:10px;"><table style="min-width:760px;"><thead><tr><th>書類</th><th>版</th><th>状態</th><th>同意した人</th><th>日時</th><th></th></tr></thead><tbody>'
       +L.map(function(d){var st=AG_ST[d.status]||[d.status,'off'];var ac=d.acceptance;
         return '<tr style="cursor:default;"><td><b>'+esc(d.title)+'</b><div class="num" style="font-size:10.5px;color:var(--mute);" title="文書の指紋（SHA-256）">'+esc(String(d.hash).slice(0,16))+'…</div></td>'
           +'<td class="num">第'+esc(d.version)+'版</td><td><span class="st '+st[1]+'" style="margin:0;">'+st[0]+'</span>'+(d.provider&&d.provider!=='internal'?'<div style="font-size:10.5px;color:var(--mute);">'+esc(d.provider.replace('external:','外部：'))+'</div>':'')+'</td>'
-          +'<td>'+(ac?esc(ac.signerName)+'（'+esc(ac.signerTitle)+'）<div style="font-size:10.5px;color:var(--mute);">'+(ac.otpMethod==='email'?'メールの確認コード':'ログイン')+'</div>':(d.note?'<span style="font-size:11px;color:var(--mute);">'+esc(d.note)+'</span>':'—'))+'</td>'
+          +'<td>'+(ac?esc(ac.signerName)+'（'+esc(ac.signerTitle)+'）<div style="font-size:10.5px;color:var(--mute);">'+(ac.otpMethod==='email'?'メールの確認コード':ac.otpMethod==='メールのリンク'?'メールのリンク':'ログイン')+'</div>':(d.note?'<span style="font-size:11px;color:var(--mute);">'+esc(d.note)+'</span>':'—'))+'</td>'
           +'<td class="num" style="font-size:11.5px;white-space:nowrap;">'+esc(fmtAt(d.signedAt||d.viewedAt||d.sentAt))+'</td>'
           +'<td class="r" style="white-space:nowrap;"><button class="btn sec sm" data-agp="'+d.id+'">PDF</button> '
             +(d.status==='signed'||d.status==='superseded'?'<button class="btn sec sm" data-agv="'+d.id+'">指紋を照合</button>':'')
             +(d.status==='sent'||d.status==='viewed'?'<button class="btn sec sm" data-agx="'+d.id+'">外部で締結済みにする</button> <button class="btn warn sm" data-agw="'+d.id+'">取り下げ</button>':'')+'</td></tr>';}).join('')
       +'</tbody></table></div></details>':'')
     +'</div>';
+}
+/* 各書類の行に、いま使えるリンクの期限と、最後に開かれた日時を小さく出す（2026-11-29 安田さんのご判断）。
+   締結済みの書類にはリンクが要らないので出さない */
+function agLinkLine(cur){
+  if(!cur||cur.status==='signed')return '';
+  var t=[];
+  if(cur.linkExpiresAt)t.push('リンクの期限 '+fmtAt(cur.linkExpiresAt)+(new Date(cur.linkExpiresAt).getTime()<Date.now()?'（切れています）':''));
+  if(cur.linkOpenedAt)t.push('最後に開かれた '+fmtAt(cur.linkOpenedAt));
+  else if(cur.linkExpiresAt)t.push('まだ開かれていません');
+  return t.length?'<div class="hint" style="margin:2px 0 0;font-size:11px;">'+esc(t.join('　／　'))+'</div>':'';
+}
+/* 一斉送付（2026-11-29 安田さんのご判断）。まだ同意されていない書類（送った・未確認／確認中）を、
+   1通のメール・1つのリンクにまとめて送る。リンク先では1通ずつ順に読んで同意する。
+   押すと、まずこの枠の中で送り先・通数・14日を確かめてから送る */
+/* ★はじめは押すたびに画面ごと描き直していたので、送り先の欄に打って保存していないメールが申込のメールに戻り、
+   確かめた宛先と違うところへ送るおそれがあった。この枠（agBulkBox）だけを描き直し、押した時点の宛先を覚えておく */
+var AG_BULK={tid:null,ask:false,busy:false,msg:'',ok:false,email:''};
+function agBulkOpen(L){return (L||[]).filter(function(d){return d.status==='sent'||d.status==='viewed';});}
+function agBulkHTML(L){return '<div id="agBulkBox" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line2);">'+agBulkInner(L)+'</div>';}
+function agBulkInner(L){
+  if(AG_BULK.tid!==openId)AG_BULK={tid:openId,ask:false,busy:false,msg:'',ok:false,email:''};
+  var open=agBulkOpen(L),h='';
+  if(AG_BULK.ask&&open.length){
+    h+='<div class="note" style="margin:0 0 8px;">次の'+open.length+'通を、1通のメールにまとめて送ります。<br>送り先：<b>'+esc(AG_BULK.email)+'</b><br>'
+      +open.map(function(d){return '・'+esc(d.title)+'（第'+esc(d.version)+'版）';}).join('<br>')
+      +'<br>リンクは14日間使えます。前に送ったこれらの書類のリンクは使えなくなります。</div>'
+      +'<div class="row" style="margin:0;"><button class="btn sm" id="agBulkGo"'+(AG_BULK.busy?' disabled':'')+'>この内容で送る</button><button class="btn sec sm" id="agBulkNo"'+(AG_BULK.busy?' disabled':'')+'>やめる</button></div>';
+  }else{
+    h+='<div class="row" style="margin:0;"><button class="btn sec sm" id="agBulk"'+(open.length?'':' disabled')+'>未同意の書類をまとめて送る（1通のメール）</button>'
+      +'<span class="hint" style="margin:0;">'+(open.length?'いま未同意の書類は'+open.length+'通です。':'未同意の書類はありません。先に書類を送ってください。')+'</span></div>';
+  }
+  if(AG_BULK.msg)h+='<div class="msg '+(AG_BULK.ok?'ok':'ng')+'" style="display:block;margin-top:6px;">'+esc(AG_BULK.msg)+'</div>';
+  return h;
+}
+function agBulkDraw(){
+  var box=$('agBulkBox');if(!box)return;
+  box.innerHTML=agBulkInner(((DATA.agreeId===openId&&DATA.agree&&DATA.agree.docs)||[]));
+  agBulkWire();
+}
+function agBulkWire(){
+  if($('agBulk'))$('agBulk').onclick=function(){
+    var em=$('agEmail')?$('agEmail').value.trim():'';
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){AG_BULK.msg='送り先のメールを入れてください';AG_BULK.ok=false;agBulkDraw();return;}
+    AG_BULK.ask=true;AG_BULK.email=em;AG_BULK.msg='';agBulkDraw();
+  };
+  if($('agBulkNo'))$('agBulkNo').onclick=function(){AG_BULK.ask=false;AG_BULK.msg='';agBulkDraw();};
+  if($('agBulkGo'))$('agBulkGo').onclick=function(){
+    var em=AG_BULK.email,tid=openId;
+    AG_BULK.busy=true;AG_BULK.msg='送っています…';AG_BULK.ok=true;agBulkDraw();
+    API.call('POST','/admin/tenants/'+tid+'/contracts/send-all',{email:em}).then(function(j){
+      var n=((j.link&&j.link.docs)||[]).length,ex=j.link&&j.link.expiresAt;
+      AG_BULK={tid:tid,ask:false,busy:false,ok:j.mailed!==false,email:'',msg:n+'通をまとめて送りました（'+(ex?fmtAt(ex):'14日後')+'まで）'+(j.mailed===false?'。ただしメールは送れていません。メールの設定を確かめてください':'')};
+      return API.call('GET','/admin/tenants/'+tid+'/contracts').then(function(x){DATA.agree=x;DATA.agreeId=tid;});
+    }).then(function(){render();}).catch(function(e){
+      AG_BULK={tid:tid,ask:false,busy:false,ok:false,email:'',msg:e.code==='none'?'まとめて送れる未同意の書類がありません':e.message};agBulkDraw();
+    });
+  };
 }
 /* 園の変更ログのうち、運営がこの園にしたこと（/admin/oplog を園で絞る） */
 function tLogHTML(){
@@ -3217,7 +3277,9 @@ function apCredText(code,login,pw){
   var docs=((DATA.agreeId===openId&&DATA.agree&&DATA.agree.docs)||[]).filter(function(d){return d.status==='sent'||d.status==='viewed';}).length;
   return 'URL：'+apLoginUrl()+'\nID：'+login+'\nPW：'+pw
     +'\n\n最初にログインすると、パスワードの変更と「はじめの準備」の案内が出ます。'
-    +(docs?'案内の1つめで、お送りした契約書（'+docs+'通）をお読みのうえ、ご同意ください。確認コードのメールは1通で、すべての契約書に使えます。':'')
+    /* ★以前は「確認コードのメールは1通で、すべての契約書に使えます」と書いていた。
+       2026-11-29 安田さんのご判断で、契約書はメールのリンクからログインせずに同意する形にしたので、確認コードは使わない */
+    +(docs?'契約書（'+docs+'通）は、お送りしたメールのリンクから、ログインせずに同意できます。':'')
     +'\n写真つきの手順書：'+apLoginUrl().replace(/\/?$/,'/')+'guide-start.html';
 }
 /* ★2026-11-12：作った直後にログイン情報を出すのをやめた。契約書を送ってから「ログイン情報を渡す」で渡す */
@@ -4457,6 +4519,7 @@ function wire(){
       say('supPm','新しいタブで開きました',true);
     }).catch(function(e){if(w&&!w.closed)w.close();say('supPm',e.message);});
   }
+  agBulkWire();
   if($('agEmailSave'))$('agEmailSave').onclick=function(){
     var em=$('agEmail').value.trim();
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){say('agEm','メールアドレスの形が正しくありません');return;}
