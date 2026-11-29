@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/png" href="img/icon_miralink.png">
+<title>お支払いカードの登録｜Miralink</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* メールのリンクから開く、ご利用料金のお支払いカードの登録の画面です（2026-11-29 安田さんのご判断）。
+   ★利用料金の支払い方法は、ログイン情報をお渡しする前に運営が決めて確かめる形にした（はじめの準備から外した）。
+     カードのときは、運営が送ったこのリンクから、Stripe（決済サービス）のページでカードを入れてもらう。
+   ログインはしません。カードの番号は Miralink に届きません（Stripe のページで入れる）。見た目は sign.html と同じ */
+:root{
+  color-scheme: light;
+  --main:#5128C8; --main-deep:#3B1A9A; --main-pale:#F1ECFC;
+  --ink:#1F1B2D; --muted:#6B6780; --line:#E3DEF0; --paper:#F7F6FB; --white:#fff;
+  --ok:#2E8B57; --ok-pale:#EAF6EF; --err:#C0392B; --err-pale:#FCEDEB;
+  --font:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Kaku Gothic ProN","Yu Gothic",YuGothic,"Noto Sans JP",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{overflow-x:hidden}
+body{font-family:var(--font);background:var(--paper);color:var(--ink);line-height:1.8;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+button{font:inherit}
+a{color:var(--main)}
+header{background:var(--white);border-bottom:1px solid var(--line)}
+.hbar{max-width:640px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:0 16px;height:58px}
+.hbar img{height:22px;width:auto;display:block}
+.hbar span{font-size:12.5px;color:var(--muted);margin-left:auto}
+main{max-width:640px;margin:0 auto;padding:20px 16px 60px}
+.card{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:22px}
+.card+.card{margin-top:14px}
+h1{font-size:20px;line-height:1.5;font-weight:700;overflow-wrap:anywhere}
+.sub{font-size:13px;color:var(--muted);margin-top:6px}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.btn{appearance:none;border:1px solid var(--main);background:#fff;color:var(--main);border-radius:12px;padding:11px 18px;font-weight:700;font-size:14.5px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn.pri{background:var(--main);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.wide{width:100%}
+.msg{font-size:12.5px;min-height:18px;margin-top:8px}
+.msg.ng{color:var(--err)}
+.box{font-size:13px;padding:12px 14px;border-radius:10px;background:var(--paper);margin-top:12px;overflow-wrap:anywhere}
+.done{text-align:center;padding:30px 22px}
+.done .mark{width:54px;height:54px;border-radius:50%;background:var(--ok-pale);color:var(--ok);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;margin:0 auto 12px}
+.done.bad .mark{background:var(--err-pale);color:var(--err)}
+.done p{font-size:14px;margin-top:8px}
+.contact{font-size:13px;margin-top:14px;padding:12px;border-radius:10px;background:var(--paper);overflow-wrap:anywhere}
+@media (max-width:520px){.card{padding:18px 16px}h1{font-size:18px}}
+</style>
+</head>
+<body>
+<header><div class="hbar"><img src="img/logo_miralink.png" alt="Miralink"><span>お支払いカードの登録</span></div></header>
+<main id="app"><div class="card"><div class="muted">読み込んでいます…</div></div></main>
+<script>
+(function(){
+  /* 本番の API。ためすときは ?api=http://127.0.0.1:8877 を付ける（sign.html と同じ作り） */
+  var API_BASE=(function(){var m=/[?&]api=([^&]+)/.exec(location.search);return m?decodeURIComponent(m[1]).replace(/\/+$/,''):'https://cocoas-api-production.up.railway.app';})();
+  function qp(k){var m=new RegExp('[?&]'+k+'=([^&]+)').exec(location.search);return m?decodeURIComponent(m[1]):'';}
+  var TOKEN=qp('t'),SID=qp('sid'),CANCEL=qp('cancel');
+  var CONTACT='vista.remi2026@gmail.com';
+  var app=document.getElementById('app');
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function day(iso){var d=new Date(new Date(iso).getTime()+9*3600*1000);return isNaN(d.getTime())?'':d.getUTCFullYear()+'年'+(d.getUTCMonth()+1)+'月'+d.getUTCDate()+'日';}
+  function api(method,path,body){
+    var opt={method:method,headers:{}};
+    if(body){opt.headers['Content-Type']='application/json';opt.body=JSON.stringify(body);}
+    return fetch(API_BASE+path,opt).then(function(r){return r.json().catch(function(){return {};}).then(function(j){
+      if(!r.ok){var e=new Error(j.error||('通信に失敗しました（'+r.status+'）'));e.status=r.status;e.code=j.code||'';throw e;}return j;});});
+  }
+  function path(){return '/card/'+encodeURIComponent(TOKEN);}
+  /* ?api= を付けて開いたときは、戻り先にも付けたままにする（ためすときだけ） */
+  function selfUrl(){return location.origin+location.pathname;}
+  function cardText(c){return c?(String(c.brand||'').toUpperCase()+'　下4けた '+c.last4):'';}
+
+  function bad(code,text){
+    var exp=code==='expired';
+    app.innerHTML='<div class="card done bad"><div class="mark">!</div><h1>'+(exp?'このリンクは期限が切れています':'このリンクは使えません')+'</h1>'
+      +'<p>'+esc(text||(exp?'リンクは送ってから14日間使えます。運営に新しいリンクをお求めください。':'新しいリンクをお送りしたため、古いリンクが使えなくなった可能性があります。届いたメールをもう一度ご確認ください。'))+'</p>'
+      +'<div class="contact">お問い合わせ：Miralink 運営事務局（合同会社Vista）<br><a href="mailto:'+CONTACT+'">'+CONTACT+'</a></div></div>';
+  }
+  function doneView(c,j){
+    app.innerHTML='<div class="card done"><div class="mark">✓</div><h1>お支払いカードを登録しました</h1>'
+      +(c?'<p>'+esc(cardText(c))+'</p>':'')
+      +'<p class="small muted">毎月のご利用料金は、このカードでお支払いいただきます。カードを変えるときは、運営にご連絡ください。この画面は閉じてかまいません。</p></div>';
+  }
+  function show(j){
+    var who=j.corp?j.corp+'（'+(j.school&&j.school.name||'')+'）':(j.school&&j.school.name)||'';
+    if(j.registered){doneView(j.card,j);return;}
+    app.innerHTML='<div class="card"><h1>'+esc(who)+' さま</h1>'
+      +'<div class="sub">Miralink のご利用料金を、カードでお支払いいただくための登録です。ログインは要りません。'
+      +(j.expiresAt?'<br>このリンクは '+esc(day(j.expiresAt))+' まで使えます。':'')+'</div>'
+      +(CANCEL?'<div class="box">カードの登録を途中でやめました。もう一度「カードを登録する」から進めてください。</div>':'')
+      +'<div class="box">「カードを登録する」を押すと、Stripe（決済サービス）の画面が開きます。そこでカードの番号を入れてください。<b>カードの番号は Miralink には届きません。</b>登録だけで、この時点ではお支払いは発生しません。</div>'
+      +(j.ready===false?'<div class="box" style="background:#FCEDEB;color:#C0392B;">いまはカードの登録の準備ができていません。お手数ですが、運営にお問い合わせください。</div>':'')
+      +'<div class="btns"><button class="btn pri wide" id="go"'+(j.ready===false?' disabled':'')+'>カードを登録する</button></div>'
+      +'<div class="msg" id="msg"></div>'
+      +'<div class="contact">お問い合わせ：<a href="mailto:'+CONTACT+'">'+CONTACT+'</a></div></div>';
+    var go=document.getElementById('go'),msg=document.getElementById('msg');
+    go.onclick=function(){
+      go.disabled=true;msg.className='msg muted';msg.textContent='Stripe の画面を開いています…';
+      api('POST',path()+'/start',{returnUrl:selfUrl()}).then(function(r){location.href=r.url;})
+        .catch(function(e){go.disabled=false;msg.className='msg ng';msg.textContent=e.message;});
+    };
+  }
+  function load(){
+    if(!TOKEN){bad('link');return;}
+    /* Stripe から戻ってきたとき（sid あり）は、先に登録を確かめる */
+    var p=SID?api('POST',path()+'/confirm',{sid:SID}).then(function(r){doneView(r.card);return null;}).catch(function(e){
+      if(e.status===404&&(e.code==='link'||e.code==='expired')){bad(e.code,e.message);return null;}
+      return api('GET',path());}):api('GET',path());
+    p.then(function(j){if(j)show(j);}).catch(function(e){
+      if(e.status===404){bad(e.code==='expired'?'expired':'link',e.message);return;}
+      app.innerHTML='<div class="card done bad"><div class="mark">!</div><h1>読み込めませんでした</h1><p>'+esc(e.message)+'</p></div>';
+    });
+  }
+  load();
+})();
+</script>
+</body>
+</html>

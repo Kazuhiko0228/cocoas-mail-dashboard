@@ -51,6 +51,10 @@ async function setupSchool(db) {
   await call('PUT', '/admin/tenants/' + tid + '/contract', { plan: 'base', options: ['mfile', 'audit', 'accounting'] }, boss);
   const docs = [];
   for (const kind of ['normal', 'memo']) docs.push((await call('POST', '/admin/tenants/' + tid + '/contracts', { kind, email: 'sakura-office@test.invalid' }, boss)).doc);
+  /* ★2026-11-29 から、契約書の締結（メールのリンク）と利用料金の支払い方法は、ログイン情報を渡す前に済ませる（安田さんのご判断）。
+     はじめの準備にこの2つは出ないので、撮る前に済ませておく（締結は「外部で締結済み」で代わりに・手元のみ） */
+  for (const d of docs) await call('POST', '/admin/contracts/' + d.id + '/external', { provider: 'ガイド撮影', reason: '画面写真の撮影用（手元のみ）' }, boss);
+  await db.query("UPDATE contracts SET pay_method='invoice', billing_email='jimu@sakura-hoikuen.test.invalid', payment_method_ok=TRUE WHERE tenant_id=$1", [tid]);
   log('園を作りました', code);
   return { boss, tid, code, loginId: opened.loginId, initPw: opened.initialPassword, docs };
 }
@@ -128,26 +132,8 @@ async function wizTo(page, key) {
   await mark(page, null);
   await page.evaluate(() => { obwOpen(); }); await wait(page, 900);
 
-  /* 契約書に同意する */
-  await wizTo(page, 'agree');
-  await mark(page, '#obwBg [data-agopen]'); await shot(page, 'g-03a-agree-window.jpg', '#obwBg .obw', 14); await mark(page, null);
-  await page.click('#obwBg [data-agopen]'); await wait(page, 1500);
-  await page.evaluate(() => { var b = document.getElementById('agBody'); b.scrollTop = b.scrollHeight; b.dispatchEvent(new Event('scroll')); });
-  await wait(page, 500);
-  await page.evaluate(() => { document.querySelectorAll('[data-agchk],#agAuth').forEach(x => { x.checked = true; }); });
-  await page.fill('#agName', '桜井 さくら'); await page.fill('#agTitle', '園長');
-  await mark(page, '#agGo');
-  await unionShot(page, 'g-03c-contract-filled.jpg', ['#agForm', '#agGo'], 14); await mark(page, null);
-  await page.click('#agNo'); await wait(page, 400);
-  /* 同意そのものは「紙で締結」として運営側で済ませる（メールの確認番号を読まずに進むため） */
-  for (const d of S.docs) await call('POST', '/admin/contracts/' + d.id + '/external', { provider: 'ガイド撮影', reason: '画面写真の撮影用（手元のみ）' }, S.boss);
-  await page.evaluate(() => new Promise(r => { AGR_AT = 0; agreeLoad(r); setTimeout(r, 3000); })); await wait(page, 500);
-
-  /* 利用料金の支払い方法 */
-  await wizTo(page, 'school_pay'); await wait(page, 800);
-  await page.evaluate(() => { var i = document.querySelector('#obwPay input[type=email], #obwPay input'); if (i) { i.value = 'jimu@sakura-hoikuen.test.invalid'; } });
-  await mark(page, '#spayInv'); await shot(page, 'g-04-pay.jpg', '#obwBg .obw', 14); await mark(page, null);
-  await db.query("UPDATE contracts SET pay_method='invoice', billing_email='jimu@sakura-hoikuen.test.invalid' WHERE tenant_id=$1", [S.tid]);
+  /* ★以前はここで「契約書に同意する」（g-03a・g-03c）と「利用料金の支払い方法」（g-04）を撮っていた。
+       どちらも はじめの準備 から外したので撮らない（2026-11-29 安田さんのご判断） */
 
   /* 生徒一覧 */
   await page.evaluate(() => { obwClose(true, true); go('contacts'); }); await wait(page, 1200);

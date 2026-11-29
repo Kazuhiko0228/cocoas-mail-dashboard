@@ -457,10 +457,10 @@ function planTag(p){
 var OPT_KEYS=['mfile','audit','accounting'];
 var OPT_FALLBACK={mfile:{name:'Miralink File',monthly:2200},audit:{name:'監査書類の自動整備',monthly:5000},accounting:{name:'売上・支出管理',monthly:5000}};
 var LUMP_KEYS=['y1','y1_first5','y2','y2_first5'];
-var LUMP_FALLBACK={y1:{name:'通常1年プラン',yen:167400,months:12,note:'初期設定料込み。オプション別'},
-  y1_first5:{name:'初回5園限定・1年プラン',yen:147800,months:12,note:'初期設定料込み。ベース2か月分無料'},
-  y2:{name:'通常2年プラン',yen:285000,months:24,note:'初期設定料込み。オプション別'},
-  y2_first5:{name:'初回5園限定・2年プラン',yen:265400,months:24,note:'初期設定料込み。無料は最初の2か月のみ'}};
+var LUMP_FALLBACK={y1:{name:'通常1年プラン',yen:167400,months:12,note:'初期設定代行込み。オプション別'},
+  y1_first5:{name:'初回5園限定・1年プラン',yen:147800,months:12,note:'初期設定代行込み。ベース2か月分無料'},
+  y2:{name:'通常2年プラン',yen:285000,months:24,note:'初期設定代行込み。オプション別'},
+  y2_first5:{name:'初回5園限定・2年プラン',yen:265400,months:24,note:'初期設定代行込み。無料は最初の2か月のみ'}};
 /* GET /admin/plans の答えを入れる。欠けている項目があっても前の値か控えで動く */
 function plansSet(p){
   p=p||{};PLANS=p.plans||{};OPTS=p.options||{};UPGRADE=p.upgrade||{};LUMP=p.lump||{};
@@ -491,6 +491,22 @@ function lumpSelHTML(id,c){var cur=(c&&c.lump)||'';
   return '<div class="f"><label>お支払いの回数</label><select id="'+id+'"><option value="">毎月払い</option>'
     +LUMP_KEYS.map(function(k){var l=lumpInfoOf(k);return '<option value="'+k+'"'+(cur===k?' selected':'')+'>'+esc(l.name+'（'+yen(l.yen)+'・'+l.months+'か月）')+'</option>';}).join('')
     +'</select><div class="hint" style="margin:4px 0 0;">一括払いは自動で請求しません。「まとめて請求」で作ります。</div></div>';}
+/* 初期設定代行（2026-11-29 安田さんのご判断）。★以前は「初期設定料（既定 49,800円）」の額の欄で、すべての園にかかっていた。
+   毎月払いの園は付ける・付けないを選ぶオプション（付ける＝既定の額・付けない＝0。見積・契約・請求に行を出さない）。
+   一括払いの園はいつも含むので、選ぶ欄の代わりに「一括払いに含まれます」と出す。契約の列は今までどおり initial_fee_yen */
+function setupFieldHTML(px,c){
+  if(c&&c.lump)return '<div class="f"><label>初期設定代行</label><div class="hint" style="margin:8px 0 0;">一括払いに含まれます</div></div>';
+  var on=+((c&&c.initial_fee_yen)||0)>0;
+  return '<div class="f"><label>初期設定代行（オプション・初回 '+yen(on?+c.initial_fee_yen:INIT_FEE)+'・税別）</label>'
+    +'<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:6px;"><input type="checkbox" id="'+px+'_setup"'+(on?' checked':'')+'> 付ける</label>'
+    +'<div class="hint" style="margin:4px 0 0;">園児・保護者・職員の登録など、はじめの準備を運営が代わりに行います。付けないと初期費用はかかりません。</div></div>';
+}
+/* 保存する initial_fee_yen。一括払いのときは触らない（''＝そのまま）。欄が無いときも触らない */
+function setupFeeGet(px,c,lumpId){
+  if(lumpGet(lumpId))return '';
+  var e=$(px+'_setup');if(!e)return '';
+  return e.checked?(+((c&&c.initial_fee_yen)||0)>0?+c.initial_fee_yen:INIT_FEE):0;
+}
 function lumpGet(id){var e=$(id),v=e?e.value:'';return LUMP_FALLBACK[v]?v:null;}
 /* 一括払いを選んだ園の案内（園の詳細の契約の近く。決定3・2026-11-28） */
 function lumpNoteHTML(c){var k=c&&c.lump;if(!k||!LUMP_FALLBACK[k])return '';var l=lumpInfoOf(k);
@@ -1361,9 +1377,9 @@ function tenantHTML(){
     +lumpSelHTML('c_lump',c)
     +'<div class="f"></div>'
     +'</div>'
-    /* 初期設定料（すべての園に同じ既定。2026-11-28）と、まだ決まっていないストアの率2つ。率が 0 のあいだは、いままでと同じ請求になる。 */
+    /* 初期設定代行（オプション・2026-11-29）と、まだ決まっていないストアの率2つ。率が 0 のあいだは、いままでと同じ請求になる。 */
     +'<div class="grid3">'
-    +'<div class="f"><label>初期設定料（税別・契約時に1回。既定 '+yen(INIT_FEE)+'）</label><input id="c_init" class="num" inputmode="numeric" placeholder="'+esc(INIT_FEE)+'" value="'+esc(c.initial_fee_yen==null?'':c.initial_fee_yen)+'"></div>'
+    +setupFieldHTML('c',c)
     +'<div class="f"><label>ストアの運営手数料（％）</label><input id="c_sfee" class="num" inputmode="numeric" placeholder="0＝仮の率" value="'+esc(c.store_fee_percent==null?'':c.store_fee_percent)+'"></div>'
     +'<div class="f"><label>ストアの園への還元（％）</label><input id="c_sback" class="num" inputmode="numeric" placeholder="0＝園の設定（既定20%）" value="'+esc(c.store_back_percent==null?'':c.store_back_percent)+'"></div>'
     +'</div>'
@@ -1392,7 +1408,7 @@ function tenantHTML(){
     +'<div class="f"><label>最低契約期間（か月）</label><input id="c_mm" class="num" inputmode="numeric" value="'+esc(c.min_months)+'"></div>'
     +'</div>'
     /* 完全無料（2026-11-01 安田さん「設定で完全無料もできるように」） */
-    +'<label style="display:flex;gap:8px;align-items:center;margin:4px 0 10px;font-size:13px;"><input type="checkbox" id="c_free"'+(c.free_forever?' checked':'')+'> <b>完全無料</b>（期間なし・ずっと0円。初期設定料・オプションもなし。支払い方法の登録も要りません）</label>'
+    +'<label style="display:flex;gap:8px;align-items:center;margin:4px 0 10px;font-size:13px;"><input type="checkbox" id="c_free"'+(c.free_forever?' checked':'')+'> <b>完全無料</b>（期間なし・ずっと0円。初期設定代行・オプションもなし。支払い方法の登録も要りません）</label>'
     +'<div class="f"><label>メモ</label><textarea id="c_note" rows="2">'+esc(c.note||'')+'</textarea></div>'
     +'<div class="row"><button class="btn" id="save">契約を保存する</button><span class="msg" id="sm"></span></div>'
     +'</div>'
@@ -1521,7 +1537,7 @@ function obCardHTML(){
   }else if(now&&now.key!=='billing'){
     var btns='', ctx='';
     if(now.key==='hearing'){
-      if(c)ctx='いまの条件：'+esc(planBaseOf().name)+(optsOf(c).length?'＋'+esc(optsOf(c).map(function(k){return optInfoOf(k).name;}).join('・')):'')+'・'+esc(lumpText(c.lump))+'・'+esc(campText(c))+'・最低契約 '+esc(c.min_months)+'か月・初期設定料 '+esc(yen(+c.initial_fee_yen||0));
+      if(c)ctx='いまの条件：'+esc(planBaseOf().name)+(optsOf(c).length?'＋'+esc(optsOf(c).map(function(k){return optInfoOf(k).name;}).join('・')):'')+'・'+esc(lumpText(c.lump))+'・'+esc(campText(c))+'・最低契約 '+esc(c.min_months)+'か月・初期設定代行 '+(c.lump?'一括払いに含む':(+c.initial_fee_yen>0?esc(yen(+c.initial_fee_yen)):'なし'));
       btns='<button class="btn" data-obs="hearing" data-to="done">この条件で決まった（済にする）</button><button class="btn sec" data-gotab="contract">条件を直す（契約・請求タブ）</button>';
     }else if(now.key==='contract'){
       btns='<button class="btn" data-gotab="docs">書類タブで契約書を送る</button>';
@@ -1571,6 +1587,8 @@ var ROLE_LABEL_A={'管理者':'管理者','マネージャー':'園長','主任'
    ・園がやること（園児・保護者・払い方）は、園の Miralink に同じ並びの案内が出る（index.html の obWizard）。ここでは見守る
    ・入力の欄・送るボタンは園の詳細のものを使い回す（DATA.one／DATA.ob／DATA.agree を同じ園で埋めておく） */
 var WZ={tid:null,app:null,step:-1,created:null};
+/* カード登録のリンク（メール）の送った記録（2026-11-29） */
+var WZC={tid:null,link:null};
 /* ★2026-10-11 並べ替え（安田さん「契約と同時期くらいに決済登録ができるべき」）。お支払いの登録は契約と同じステップ、
    課金開始は園の準備より前（サーバの関門も 1〜4段だけにした） */
 var WZ_STEPS=[
@@ -1617,13 +1635,24 @@ function wizDone(i){
 }
 /* 管理者のアカウント（ログイン情報を渡す相手） */
 function wizAdminUser(){var d=DATA.one||{};return (d.staff||[]).filter(function(x){return x.role==='管理者';})[0]||(d.staff||[])[0]||null;}
-/* ログイン情報を渡す前に済んでいること：プランと金額が決まっている／利用契約書（またはモニター契約書）と覚書を送ってある */
+/* ログイン情報を渡す前に済んでいること：プランと金額が決まっている／契約書が締結済み／利用料金の支払い方法が確かめ済み。
+   ★以前は「利用契約書と覚書を送ってある」だけを見ていて、締結の前・支払い方法が決まる前でもログイン情報を渡せた。
+     園は「はじめの準備」で契約書に同意し、支払い方法を選んでいた。
+     2026-11-29 安田さんのご判断で、契約の締結（メールのリンク）と利用料金の支払い方法は、ログイン情報を渡す前に運営が済ませる形にした。
+     まだのものを並べ、「契約とお支払いの登録」へ戻れるようにする（3つまとめてコピーは出さない） */
 function handMissing(){
   var miss=[], a=(DATA.agreeId===openId&&DATA.agree&&DATA.agree.docs)||[];
-  var sent=function(kinds){return a.some(function(x){return kinds.indexOf(x.kind)>-1&&x.status!=='superseded'&&x.status!=='expired'&&x.status!=='declined';});};
+  var live=function(x){return x.status!=='superseded'&&x.status!=='expired'&&x.status!=='declined';};
+  var signed=function(kinds){return a.some(function(x){return kinds.indexOf(x.kind)>-1&&x.status==='signed';});};
+  var sent=function(kinds){return a.some(function(x){return kinds.indexOf(x.kind)>-1&&live(x);});};
   if(!wizFin('hearing'))miss.push(['terms','プランと金額を決める']);
   if(!sent(['normal','monitor']))miss.push(['contract','利用契約書（またはモニター契約書）を送る']);
+  else if(!signed(['normal','monitor']))miss.push(['contract','利用契約書（またはモニター契約書）の締結を待っています（メールのリンクから同意）']);
   if(!sent(['memo']))miss.push(['contract','個人情報の取扱いに関する覚書を送る']);
+  else if(!signed(['memo']))miss.push(['contract','個人情報の取扱いに関する覚書の締結を待っています（メールのリンクから同意）']);
+  var open=a.filter(function(x){return (x.kind==='cancel')&&(x.status==='sent'||x.status==='viewed');});
+  if(open.length)miss.push(['contract','キャンセル・解約に関する規定の締結を待っています']);
+  if(!wizFin('school_pay'))miss.push(['contract','利用料金の支払い方法を確かめる（カードの登録か、請求書払い）']);
   return miss;
 }
 function wizStepIndex(k){for(var i=0;i<WZ_STEPS.length;i++)if(WZ_STEPS[i][0]===k)return i;return 0;}
@@ -1636,7 +1665,8 @@ function wizCredHTML(u){
     +'<div class="apCR"><span>初期パスワード</span>'+(u.has_initial_pw?'<b class="big num" id="ipw'+esc(u.id)+'">●●●●●●●●●●●●</b><button class="btn sec sm" data-ipw="'+esc(u.id)+'">表示</button>'
       :'<b style="font-size:13px;font-weight:600;">管理者が変えました（運営からは見えません）</b><span></span>')+'</div></div>'
     +(u.has_initial_pw?'<div class="row" style="margin-top:12px;"><button class="btn" data-ipc="'+esc(u.id)+'" data-ipl="'+esc(u.login_id)+'">3つまとめてコピー</button>'
-      +'<span class="hint">URL・ID・パスワードと、ログインしたあとの進め方（契約書・手順書）がコピーされます。管理者が最初のログインで変えるまで、ここでいつでも見られます</span></div>':'');
+      /* ★以前は「ログインしたあとの進め方（契約書・手順書）がコピーされます」。契約書の文は入れないようにした（2026-11-29 安田さんのご判断） */
+      +'<span class="hint">先方にそのまま送れる文（URL・ID・パスワード・手順書）がコピーされます。管理者が最初のログインで変えるまで、ここでいつでも見られます</span></div>':'');
 }
 function wizHTML(){
   if(!openId&&!WZ.app)return wizPickHTML();
@@ -1726,13 +1756,16 @@ function wizBody(k){
     var uh=wizAdminUser();
     if(!uh)return '<div class="note">管理者のアカウントがありません。<button class="btn sec sm" data-t="'+esc(openId)+'">園の詳細 › アカウント で作る</button></div>';
     var miss=handMissing();
-    if(miss.length&&uh.has_initial_pw)return '<div class="lead">ログイン情報を渡す前に、次を済ませてください。済むと、ここにログイン情報が出ます。</div>'
+    if(miss.length&&uh.has_initial_pw)return '<div class="note warn" style="margin:0 0 10px;"><b>まだログイン情報は渡せません。</b>契約書の締結と、利用料金の支払い方法の確かめが済んでから渡します（2026-11-29）。</div>'
+      +'<div class="lead">次を済ませてください。済むと、ここにログイン情報と「3つまとめてコピー」が出ます。</div>'
       +'<div class="note"><ul style="margin:0;padding-left:1.2em;">'+miss.map(function(m){return '<li>'+esc(m[1])+'</li>';}).join('')+'</ul></div>'
       +'<div class="row" style="margin-top:10px;">'+miss.filter(function(m,i){return miss.map(function(z){return z[0];}).indexOf(m[0])===i;})
         .map(function(m){return '<button class="btn sec sm" data-wzs="'+wizStepIndex(m[0])+'">'+esc(WZ_STEPS[wizStepIndex(m[0])][1])+'へ</button>';}).join('')+'</div>'
-      +'<div class="hint" style="margin-top:10px;">急ぎで先に渡すときは、園の詳細 › アカウント でも見られます（その場合、契約書は届きしだい園の「はじめの準備」に出ます）。</div>';
-    return '<div class="lead">条件が決まり、契約書も送ってあります。この3つを管理者にお伝えください。</div>'+wizCredHTML(uh)
-      +'<div class="hint" style="margin-top:10px;">管理者が最初にログインすると、Miralink に「はじめの準備」の案内が出て、契約書の同意 → 利用料金の支払い方法 → 園児 → 保護者 の順に進めます。</div>';
+      /* ★以前は「その場合、契約書は届きしだい園の「はじめの準備」に出ます」。はじめの準備から契約書を外したので、その文はやめた（2026-11-29） */
+      +'<div class="hint" style="margin-top:10px;">急ぎで先に渡すときは、園の詳細 › アカウント でも見られます。その場合も、契約書はメールのリンクから締結してもらいます。</div>';
+    return '<div class="lead">契約書の締結と、利用料金の支払い方法の確かめが済みました。この内容を管理者にお伝えください。</div>'+wizCredHTML(uh)
+      /* ★以前は「契約書の同意 → 利用料金の支払い方法 →」から始まっていた。どちらもログインの前に済ませる（2026-11-29 安田さんのご判断） */
+      +'<div class="hint" style="margin-top:10px;">管理者が最初にログインすると、Miralink に「はじめの準備」の案内が出て、園児 → 保護者 の順に進めます（職員・保育料のカード払いは任意）。</div>';
   }
   if(k==='terms'){
     var c=d.contract||{}, q=d.quote||{};
@@ -1741,13 +1774,13 @@ function wizBody(k){
       /* ★以前はプラン（Connect〜Business）を選んでいた。ベースプラン＋オプションの形に（2026-11-28 安田さんのご判断） */
       +'<div class="f"><label>プラン</label><input value="'+esc(planBaseOf().name+'（'+yen(planBaseOf().monthly)+'・税別）')+'" disabled></div>'
       +'<div class="f"><label>ご利用開始日</label><input id="wz_start" type="date" value="'+esc(c.started_on||'')+'"></div>'
-      +'<div class="f"><label>初期設定料（税別・既定 '+yen(INIT_FEE)+'）</label><input id="wz_init" class="num" inputmode="numeric" placeholder="'+esc(INIT_FEE)+'" value="'+esc(c.initial_fee_yen==null?'':c.initial_fee_yen)+'"></div>'
+      +setupFieldHTML('wz',c)
       +'<div class="f"><label>割引する月数（なしは 0）</label><input id="wz_cm" class="num" inputmode="numeric" value="'+esc(c.campaign_months)+'"></div>'
       +'<div class="f"><label>その間の割引（何％引き・無料で始めるなら 100）</label><input id="wz_coff" class="num" inputmode="numeric" value="'+esc(campOff(c))+'"></div>'
       +'<div class="f"><label>最低契約期間（か月）</label><input id="wz_mm" class="num" inputmode="numeric" value="'+esc(c.min_months)+'"></div></div>'
       +optChecksHTML('wz',c)
       +'<div class="grid3">'+lumpSelHTML('wz_lump',c)+'<div class="f"></div><div class="f"></div></div>'
-      +'<label style="display:flex;gap:8px;align-items:center;margin:4px 0 10px;font-size:13px;"><input type="checkbox" id="wz_free"'+(c.free_forever?' checked':'')+'> <b>完全無料</b>（期間なし・ずっと0円。初期設定料・オプションもなし。支払い方法の登録も要りません）</label>'
+      +'<label style="display:flex;gap:8px;align-items:center;margin:4px 0 10px;font-size:13px;"><input type="checkbox" id="wz_free"'+(c.free_forever?' checked':'')+'> <b>完全無料</b>（期間なし・ずっと0円。初期設定代行・オプションもなし。支払い方法の登録も要りません）</label>'
       +'<div class="wzQuote"><span style="flex:1;min-width:200px;">いまの条件でのひと月の金額 <b class="num">'+yen(q.total||0)+'</b>（税別・在籍 '+esc(d.seats||0)+'名）</span>'
       /* 2026-10-11：入れた条件で金額を出し直す（保存はするが、このステップは済にしない） */
       +'<button class="btn sec sm" id="wzRecalc">入れた条件で金額を出し直す</button><span class="msg" id="wzRM"></span></div>'
@@ -1757,18 +1790,26 @@ function wizBody(k){
   if(k==='contract'){
     var c2=d.contract||{}, pm=c2.pay_method;
     var payBox='<div class="card" style="margin-top:4px;"><h3 style="font-size:16px;">利用料金の支払い方法</h3>'
-      +'<div style="color:var(--ink2);margin-bottom:8px;">契約と同じころに、毎月の利用料金の支払い方法（カードか請求書払い）を登録します。これがそろうと課金を始められます。完全無料の園は登録が要りません。</div>'
+      /* ★以前は「管理者が Miralink の案内（はじめの準備）で登録します」。2026-11-29 安田さんのご判断で、ログイン情報を渡す前に運営が決めて確かめる形に */
+      +'<div style="color:var(--ink2);margin-bottom:8px;">ログイン情報を渡す前に、毎月の利用料金の支払い方法（カードか請求書払い）を決めて、登録まで確かめます。園の「はじめの準備」にはこの手順はありません。完全無料の園は登録が要りません。</div>'
       +(pm?'<div class="note ok" style="margin:0;">登録ずみ：'+(pm==='card'?'カード（'+esc(String(c2.card_brand||'').toUpperCase())+' •••• '+esc(c2.card_last4||'')+'）':'請求書払い（'+esc(c2.billing_email||'')+'）')+'</div>'
-        :'<div class="hint" style="margin:0 0 8px;">管理者が Miralink の案内（利用料金の支払い方法を選ぶ）で登録します。管理者の代わりに運営が登録することもできます。</div>'
+        :'<div class="note warn" style="margin:0 0 8px;">まだ確かめていません。請求書払いなら運営が登録します。カードなら「カード登録のリンクを送る」で、契約書の送り先に登録のリンク（ログイン不要・14日）を送ります。カードが入ると自動で「登録ずみ」になります。</div>'
           +'<div class="wzProxy"><div style="font-weight:800;font-size:12.5px;">代理で請求書払いにする</div><div class="row"><input id="wzBillMail" type="email" placeholder="請求書の送り先メール" value="'+esc(c2.billing_email||((WZ.app&&WZ.app.email)||''))+'" style="flex:1;min-width:200px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;">'
           +'<button class="btn sm" id="wzInv">請求書払いで登録する</button></div></div>'
-          +'<div class="wzProxy"><div style="font-weight:800;font-size:12.5px;">カードで払う園</div><div class="hint" style="margin:0 0 6px;">カード番号は管理者が入れます。登録ページの URL を作って管理者に送ってください。</div>'
-          +'<div class="row"><button class="btn sec sm" id="wzCardLink">カード登録のページを作る</button><input id="wzCardUrl" readonly placeholder="ここに URL が出ます" style="flex:1;min-width:200px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--line2);" onclick="this.select()"></div></div>'
+          +'<div class="wzProxy"><div style="font-weight:800;font-size:12.5px;">カードで払う園</div><div class="hint" style="margin:0 0 6px;">カード番号は園の方が Stripe の画面で入れます（運営・Miralink には届きません）。</div>'
+          +'<div class="row"><input id="wzCardMail" type="email" placeholder="送り先（空なら契約書の送り先）" value="" style="flex:1;min-width:200px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;">'
+          +'<button class="btn sm" id="wzCardMail_go">カード登録のリンクを送る</button></div>'
+          +(WZC.tid===openId&&WZC.link?'<div class="hint" style="margin:6px 0 0;">送ったリンク：'+esc(WZC.link.email)+'・期限 '+esc(fmtAt(WZC.link.expiresAt))+(WZC.link.live?'':'（使えません）')+(WZC.link.openedAt?'・最後に開かれた '+esc(fmtAt(WZC.link.openedAt)):'・まだ開かれていません')+'</div>':'')
+          /* 前からある口：Stripe のページの URL をその場で作る（24時間で切れる・ログインした画面へ戻る）。メールで送れないときの控え */
+          +'<details style="margin-top:6px;"><summary class="hint" style="cursor:pointer;">URL を自分で渡すとき（24時間で切れます）</summary><div class="row" style="margin-top:6px;"><button class="btn sec sm" id="wzCardLink">カード登録のページを作る</button><input id="wzCardUrl" readonly placeholder="ここに URL が出ます" style="flex:1;min-width:200px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--line2);" onclick="this.select()"></div></details></div>'
           +'<span class="msg" id="wzPM"></span>')
       +'</div>';
-    /* 2026-11-12：契約書と覚書を送ったら、ログイン情報を渡すステップへ（お支払いの登録は園がログインしてから） */
+    /* 締結と支払い方法の確かめが済んだら、ログイン情報を渡すステップへ。
+       ★以前は「契約書と覚書を送った」時点で出していた（お支払いの登録は園がログインしてから）。2026-11-29 安田さんのご判断で、どちらも渡す前に */
+    if(!pm&&!c2.free_forever&&WZC.tid!==openId){WZC={tid:openId,link:null};
+      API.call('GET','/admin/tenants/'+openId+'/school-billing/card-mail').then(function(j){WZC.link=j.link;if(view==='wiz'&&j.link)render();}).catch(function(){});}
     var handGo=wizFin('hearing')&&!handMissing().length&&!wizDone(wizStepIndex('hand'))
-      ?'<div class="note ok" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><span style="flex:1;min-width:200px;">契約書と覚書を送りました。次は、管理者にログイン情報を渡します。</span>'
+      ?'<div class="note ok" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><span style="flex:1;min-width:200px;">契約書の締結と、利用料金の支払い方法の確かめが済みました。次は、管理者にログイン情報を渡します。</span>'
         +'<button class="btn" data-wzs="'+wizStepIndex('hand')+'">ログイン情報を渡す →</button></div>':'';
     return handGo+'<div class="hint" style="margin:-4px 0 8px;">同意を待つあいだも、先のステップへ進めます。書類の「中身を見る」で、送る前に文面を確かめられます。</div>'+agreeAdminHTML()+payBox;
   }
@@ -1777,7 +1818,8 @@ function wizBody(k){
     /* ログインの確かめは次の「使いはじめを確かめる」で見る。お支払いは「契約とお支払いの登録」で見る */
     var S=((DATA.ob&&DATA.ob.steps)||[]).filter(function(x){return x.side==='school'&&['first_login','parent_login','school_pay'].indexOf(x.key)<0;});
     var fin=function(x){return x.status==='done'||x.status==='skipped';};
-    var msg='Miralink のホームに「はじめの準備」の案内が出ています。上から順に（契約書の同意 → 利用料金の支払い方法 → 園児の登録 → 保護者の招待）進めてください。わからないところは、いつでもご連絡ください。';
+    /* ★以前は「契約書の同意 →」から始まっていた（2026-11-29 安田さんのご判断で、はじめの準備から契約書の手順を外した） */
+    var msg='Miralink のホームに「はじめの準備」の案内が出ています。上から順に（利用料金の支払い方法 → 園児の登録 → 保護者の招待）進めてください。わからないところは、いつでもご連絡ください。';
     var a=WZ.app||{};
     return '<div class="lead">ここは園がやるステップです。管理者の Miralink に同じ並びの案内が出ています。済むと自動でチェックが付きます。下の「代理で登録する」で運営が代わりに入れることもできます。</div>'
       +S.map(function(x){return '<div class="obItem'+(fin(x)?' fin':'')+'"><span class="obMark'+(fin(x)?' on':'')+'">'+(fin(x)?'✓':'')+'</span><span style="flex:1;"><span class="obLbl">'+esc(x.label)+'</span>'+(x.required?'':' <span class="hint" style="display:inline;">任意</span>')+'<div class="hint" style="margin:0;">'+esc(x.help||'')+'</div></span></div>';}).join('')
@@ -2893,7 +2935,7 @@ function agreeAdminHTML(){
         :'<button class="btn sec sm" data-agk="'+k[0]+'" data-agn="'+esc(k[1])+'">送り直す</button>')+'</div>';
   }).join('');
   return '<div class="card"><h3 style="font-size:16px;">契約書を送る</h3>'
-    +'<div style="color:var(--ink2);margin-bottom:10px;">送り先のメールに届くリンクから、ログインせずに読んで同意できます（Miralink にログインして同意することもできます）。<b>利用契約書と覚書の2つ</b>に同意がそろうと、導入の「契約書と覚書」が自動で済になります。</div>'
+    +'<div style="color:var(--ink2);margin-bottom:10px;">送り先のメールに届くリンクから、ログインせずに読んで同意できます。<b>契約書（利用契約書・覚書・キャンセル規定）は、一斉送付で送ると1回の同意・押印でまとめて締結</b>できます。<b>利用契約書と覚書の2つ</b>に同意がそろうと、導入の「契約書と覚書」が自動で済になります。</div>'
     /* ★送り先は申込のメールを出すだけで保存されず、直しても描き直すと戻っていた（2026-11-08 安田さん「保存ボタンがほしい」） */
     +'<div class="f" style="max-width:620px;"><label>送り先（管理者のメール）</label><div class="row" style="margin:0;"><input id="agEmail" type="email" style="flex:1;min-width:220px;" value="'+esc(a.defaultEmail||'')+'" placeholder="info@example.jp">'
     +'<button class="btn sec sm" id="agEmailSave">保存する</button><span class="msg" id="agEm"></span></div>'
@@ -2902,17 +2944,32 @@ function agreeAdminHTML(){
     +rows+'<span class="msg" id="agM"></span>'
     +agBulkHTML(L)
     +'<div class="hint" style="margin-top:10px;">送った書類は、あとから書き換えられません。内容を直すときは、直した書類をあらためて送ってください。</div>'
-    +(L.length?'<details style="margin-top:12px;"><summary style="cursor:pointer;font-weight:700;font-size:13px;">送った書類の記録（版・同意した人・指紋）</summary><div class="tw" style="margin-top:10px;"><table style="min-width:760px;"><thead><tr><th>書類</th><th>版</th><th>状態</th><th>同意した人</th><th>日時</th><th></th></tr></thead><tbody>'
+    +(L.length?'<details style="margin-top:12px;"><summary style="cursor:pointer;font-weight:700;font-size:13px;">送った書類の記録（版・同意した人・指紋）</summary><div class="tw" style="margin-top:10px;"><table style="min-width:760px;"><thead><tr><th>書類</th><th>版</th><th>状態</th><th>同意した人（法人・代表者）</th><th>日時</th><th></th></tr></thead><tbody>'
       +L.map(function(d){var st=AG_ST[d.status]||[d.status,'off'];var ac=d.acceptance;
         return '<tr style="cursor:default;"><td><b>'+esc(d.title)+'</b><div class="num" style="font-size:10.5px;color:var(--mute);" title="文書の指紋（SHA-256）">'+esc(String(d.hash).slice(0,16))+'…</div></td>'
           +'<td class="num">第'+esc(d.version)+'版</td><td><span class="st '+st[1]+'" style="margin:0;">'+st[0]+'</span>'+(d.provider&&d.provider!=='internal'?'<div style="font-size:10.5px;color:var(--mute);">'+esc(d.provider.replace('external:','外部：'))+'</div>':'')+'</td>'
-          +'<td>'+(ac?esc(ac.signerName)+'（'+esc(ac.signerTitle)+'）<div style="font-size:10.5px;color:var(--mute);">'+(ac.otpMethod==='email'?'メールの確認コード':ac.otpMethod==='メールのリンク'?'メールのリンク':'ログイン')+'</div>':(d.note?'<span style="font-size:11px;color:var(--mute);">'+esc(d.note)+'</span>':'—'))+'</td>'
+          +'<td>'+(ac?agAccHTML(ac):(d.note?'<span style="font-size:11px;color:var(--mute);">'+esc(d.note)+'</span>':'—'))+'</td>'
           +'<td class="num" style="font-size:11.5px;white-space:nowrap;">'+esc(fmtAt(d.signedAt||d.viewedAt||d.sentAt))+'</td>'
           +'<td class="r" style="white-space:nowrap;"><button class="btn sec sm" data-agp="'+d.id+'">PDF</button> '
             +(d.status==='signed'||d.status==='superseded'?'<button class="btn sec sm" data-agv="'+d.id+'">指紋を照合</button>':'')
             +(d.status==='sent'||d.status==='viewed'?'<button class="btn sec sm" data-agx="'+d.id+'">外部で締結済みにする</button> <button class="btn warn sm" data-agw="'+d.id+'">取り下げ</button>':'')+'</td></tr>';}).join('')
       +'</tbody></table></div></details>':'')
     +'</div>';
+}
+/* 同意の記録の欄。法人名・代表者・代わりに手続きした人・押印・同時に締結した書類・開いたか（2026-11-29 安田さんのご判断「法人契約ベースに」）。
+   ★以前は「氏名（役職）」と本人確認の方法だけで、どの法人として結んだか・まとめて結んだかが運営から見えなかった。
+   前からある記録（法人の欄が空）は、今までどおり氏名と役職を出す */
+function agAccHTML(ac){
+  var sm=function(t){return '<div style="font-size:10.5px;color:var(--mute);">'+t+'</div>';};
+  var h=ac.corpName
+    ?'<b>'+esc(ac.corpName)+'</b>'+sm('代表者 '+esc(ac.repTitle)+'　'+esc(ac.repName))
+      +(ac.agentName?sm('手続きした人 '+esc(ac.agentTitle)+'　'+esc(ac.agentName)+'（代表者に代わって）'):'')
+    :esc(ac.signerName)+'（'+esc(ac.signerTitle)+'）';
+  h+=sm(ac.otpMethod==='email'?'メールの確認コード':ac.otpMethod==='メールのリンク'?'メールのリンク'+(ac.linkEmail?'（'+esc(ac.linkEmail)+'）':''):'ログイン');
+  if(ac.sealPng)h+='<div style="display:flex;align-items:center;gap:6px;margin-top:4px;"><img src="'+esc(ac.sealPng)+'" alt="押印" style="width:34px;height:34px;">'+sm('押印：'+esc(ac.sealText))+'</div>';
+  if(ac.bundleWith&&ac.bundleWith.length)h+=sm('同時に締結：'+ac.bundleWith.map(function(x){return esc(x.title)+'（第'+esc(x.version)+'版）';}).join('・'));
+  if(ac.opened!=null)h+=sm(ac.opened?(ac.readToEnd?'「詳しく見る」で開き、最後まで表示':'「詳しく見る」で開いた'):'開かずに同意（全文はいつでも開ける状態）');
+  return h;
 }
 /* 各書類の行に、いま使えるリンクの期限と、最後に開かれた日時を小さく出す（2026-11-29 安田さんのご判断）。
    締結済みの書類にはリンクが要らないので出さない */
@@ -3271,16 +3328,26 @@ function apFormHTML(px,name,who,btn,goId){
 /* 園長にお伝えする内容（改善案2）。まとめてコピーは、URL・ログインID・初期パスワードの3行だけにする
    （2026-11-12 安田さん「文章である必要はないから、リンクとID、PWが一括でコピペできるボタン」） */
 function apLoginUrl(){return location.origin+location.pathname.replace(/[^/]*$/,'');}
-/* ここでお渡しする文に、ログインしたら何をするかを入れる（2026-11-16 安田さんのご指示）。
-   ★2026-11-29 から、契約書のお知らせメールはログインの前でも送る（安田さん「このガイドラインを無くして」） */
-function apCredText(code,login,pw){
-  var docs=((DATA.agreeId===openId&&DATA.agree&&DATA.agree.docs)||[]).filter(function(d){return d.status==='sent'||d.status==='viewed';}).length;
-  return 'URL：'+apLoginUrl()+'\nID：'+login+'\nPW：'+pw
-    +'\n\n最初にログインすると、パスワードの変更と「はじめの準備」の案内が出ます。'
-    /* ★以前は「確認コードのメールは1通で、すべての契約書に使えます」と書いていた。
-       2026-11-29 安田さんのご判断で、契約書はメールのリンクからログインせずに同意する形にしたので、確認コードは使わない */
-    +(docs?'契約書（'+docs+'通）は、お送りしたメールのリンクから、ログインせずに同意できます。':'')
-    +'\n写真つきの手順書：'+apLoginUrl().replace(/\/?$/,'/')+'guide-start.html';
+/* 「3つまとめてコピー」の文。先方にそのまま送れる、短いていねいな文にする。
+   ★以前は「URL：／ID：／PW：」の3行に「最初にログインすると、パスワードの変更と「はじめの準備」の案内が出ます。
+     契約書（N通）は、お送りしたメールのリンクから、ログインせずに同意できます。」を付けていた。
+     ログイン情報は契約書の締結が済んでからお渡しするので、契約書の文は入れない（2026-11-29 安田さんのご判断）。
+   宛名は法人名（あれば）・園名。両方あれば「法人名（園名）」 */
+function apCredText(code,login,pw,school,corp){
+  var to=corp&&school&&corp!==school?corp+'（'+school+'）':(corp||school||'');
+  var base=apLoginUrl().replace(/\/?$/,'/');
+  return (to?to+' ご担当者さま\n\n':'')
+    +'いつもお世話になっております。Miralink 運営事務局です。\n'
+    +'Miralink のご利用準備が整いましたので、ログイン情報をお送りします。\n\n'
+    +'ログインURL：'+base+'\n'
+    +'ログインID：'+login+'\n'
+    +'初期パスワード：'+pw+'\n'
+    +'※最初のログインのあと、パスワードの変更をお願いします。\n\n'
+    +'はじめの設定の手順（写真つき）：'+base+'guide-start.html\n\n'
+    +'ご不明な点がございましたら、このメールへの返信でお問い合わせください。\n'
+    +'今後ともよろしくお願いいたします。\n\n'
+    +'Miralink 運営事務局（合同会社Vista）\n'
+    +'vista.remi2026@gmail.com';
 }
 /* ★2026-11-12：作った直後にログイン情報を出すのをやめた。契約書を送ってから「ログイン情報を渡す」で渡す */
 function apMadeHTML(tid,login,title){
@@ -3840,7 +3907,7 @@ function plansHTML(){
     +'<div class="tw"><table style="min-width:640px;"><thead><tr><th>区分</th><th>項目</th>'
     +'<th class="r">税別</th><th class="r">税込</th><th>単位</th><th>備考</th></tr></thead><tbody>'
     +row('ベース',b.name,b.monthly,'月・園','クレジット決済・写真販売機能を含む。取引手数料は別途')
-    +row('初期費用','初期設定料',INIT_FEE,'初回・園','キャンペーン利用でも必要')
+    +row('オプション（初回）','初期設定代行',INIT_FEE,'初回・園','毎月払いで選んだ園だけ。一括払いには含む（2026-11-29）')
     +OPT_KEYS.map(function(k){var o=optInfoOf(k);
       return row('オプション',o.name,o.monthly,'月・園',k==='audit'?'人による監査対応は含まない':'');}).join('')
     +row('データ移行','30人超の追加料金',10000,'追加30人単位','標準名簿30人まで無料。独自加工は別見積もり')
@@ -3873,7 +3940,7 @@ function cdefHTML(){
     +'<div class="f"><label>最低契約期間（か月・すべてのご契約）</label><input id="cd_min" class="num" inputmode="numeric" value="'+esc(d.min_months)+'"></div>'
     /* ★以前は「初期費用（Pro プランだけ）」で、Connect・Standard は初期費用なしだった（10/18 の打ち合わせ）。
        初期設定料はすべての園に 49,800円（2026-11-28 安田さんのご判断）。古い initial_fee_pro しか無いときはその値を出す */
-    +'<div class="f"><label>初期設定料（すべての園・円・税別）</label><input id="cd_init" class="num" inputmode="numeric" value="'+esc(d.initial_fee!=null?d.initial_fee:(d.initial_fee_pro!=null?d.initial_fee_pro:INIT_FEE))+'"><div class="hint" style="margin:4px 0 0;">キャンペーンを使う園にもかかります</div></div>'
+    +'<div class="f"><label>初期設定代行の額（オプション・円・税別）</label><input id="cd_init" class="num" inputmode="numeric" value="'+esc(d.initial_fee!=null?d.initial_fee:(d.initial_fee_pro!=null?d.initial_fee_pro:INIT_FEE))+'"><div class="hint" style="margin:4px 0 0;">申込で「初期設定代行」を選んだ園と一括払いの園に入ります（選ばなかった園は 0）</div></div>'
     +'</div><div class="row"><button class="btn sm" id="cdSave">既定値を保存する</button><span class="msg" id="cdM"></span></div></div>';
 }
 function feesHTML(){
@@ -4417,8 +4484,11 @@ function wire(){
   };});
   document.querySelectorAll('[data-ipc]').forEach(function(b){b.onclick=function(){
     var id=b.getAttribute('data-ipc'), lg=b.getAttribute('data-ipl'), code=(DATA.one&&DATA.one.tenant&&DATA.one.tenant.code)||'';
-    ipwGet(id).then(function(pw){
-      var t=apCredText(code,lg,pw);
+    var tn=(DATA.one&&DATA.one.tenant&&DATA.one.tenant.name)||'';
+    /* 宛名に法人名を使うので、園の基本情報（profile）も読む（オンボーディングで読み込み済みならそれを使う） */
+    var prof=(WZP.tid===openId&&WZP.p)?Promise.resolve(WZP.p):API.call('GET','/admin/tenants/'+openId+'/profile').then(function(j){return j.profile||{};}).catch(function(){return {};});
+    Promise.all([ipwGet(id),prof]).then(function(r){
+      var pw=r[0],t=apCredText(code,lg,pw,tn,(r[1]&&r[1].corp)||'');
       var lbl=b.getAttribute('data-lbl')||b.textContent;b.setAttribute('data-lbl',lbl);
       function ok(){b.textContent='コピーしました';setTimeout(function(){b.textContent=lbl;},1800);}
       if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,function(){prompt('この文をコピーしてください',t);});
@@ -4604,8 +4674,8 @@ function wire(){
       monthly_yen:v('c_monthly')===''?'':+v('c_monthly'),
       campaign_months:campSave(v('c_cm'),v('c_coff')).months,campaign_rate:campSave(v('c_cm'),v('c_coff')).rate,min_months:+v('c_mm'),
       free_forever:!!($('c_free')&&$('c_free').checked),
-      /* 空欄は触らない（0で上書きすると、入れてあった額が消える） */
-      initial_fee_yen:v('c_init')===''?'':+v('c_init'),
+      /* 初期設定代行：付ける＝既定の額（入れてあった額があればそのまま）・付けない＝0・一括払いは触らない（2026-11-29） */
+      initial_fee_yen:setupFeeGet('c',c,'c_lump'),
       store_fee_percent:v('c_sfee')===''?'':+v('c_sfee'),
       store_back_percent:v('c_sback')===''?'':+v('c_sback'),
       /* 空欄は「既定に従う」（サーバが null で残す） */
@@ -4778,7 +4848,7 @@ function wire(){
     var v=function(id){return $(id).value.trim();}, cs=campSave(v('wz_cm'),v('wz_coff'));
     if(+v('wz_cm')>36||+v('wz_coff')>100){say('wzM','割引する月数は 0〜36、割引は 0〜100％で入れてください');return;}
     say('wzM','保存中…',true);
-    API.call('PUT','/admin/tenants/'+openId+'/contract',{plan:'base',options:optChecksGet('wz'),lump:lumpGet('wz_lump'),started_on:v('wz_start'),initial_fee_yen:v('wz_init')===''?'':+v('wz_init'),
+    API.call('PUT','/admin/tenants/'+openId+'/contract',{plan:'base',options:optChecksGet('wz'),lump:lumpGet('wz_lump'),started_on:v('wz_start'),initial_fee_yen:setupFeeGet('wz',(DATA.one&&DATA.one.contract)||{},'wz_lump'),
         campaign_months:cs.months,campaign_rate:cs.rate,min_months:+v('wz_mm'),free_forever:!!($('wz_free')&&$('wz_free').checked)})
       .then(function(){return wizFin('hearing')?null:API.call('PUT','/admin/tenants/'+openId+'/onboarding/hearing',{status:'done',note:''});})
       .then(function(){WZ.step=3;GLB_AT=0;render();window.scrollTo(0,0);})
@@ -4789,13 +4859,22 @@ function wire(){
     if(+v('wz_cm')>36){say('wzRM','割引する月数は 0〜36 で入れてください');return;}
     if(+v('wz_coff')>100){say('wzRM','割引は 0〜100％で入れてください');return;}
     var cs=campSave(v('wz_cm'),v('wz_coff'));say('wzRM','計算中…',true);
-    API.call('PUT','/admin/tenants/'+openId+'/contract',{plan:'base',options:optChecksGet('wz'),lump:lumpGet('wz_lump'),started_on:v('wz_start'),initial_fee_yen:v('wz_init')===''?'':+v('wz_init'),campaign_months:cs.months,campaign_rate:cs.rate,min_months:+v('wz_mm'),free_forever:!!($('wz_free')&&$('wz_free').checked)})
+    API.call('PUT','/admin/tenants/'+openId+'/contract',{plan:'base',options:optChecksGet('wz'),lump:lumpGet('wz_lump'),started_on:v('wz_start'),initial_fee_yen:setupFeeGet('wz',(DATA.one&&DATA.one.contract)||{},'wz_lump'),campaign_months:cs.months,campaign_rate:cs.rate,min_months:+v('wz_mm'),free_forever:!!($('wz_free')&&$('wz_free').checked)})
       .then(function(){render();}).catch(function(e){say('wzRM',e.message);});
   };
   if($('wzInv'))$('wzInv').onclick=function(){var em=$('wzBillMail').value.trim();
     if(!confirm('園の代わりに「請求書払い」で登録します（送り先 '+em+'）。よろしいですか？'))return;
     say('wzPM','登録中…',true);
     API.call('POST','/admin/tenants/'+openId+'/school-billing/invoice',{email:em}).then(function(){render();}).catch(function(e){say('wzPM',e.message);});};
+  /* カード登録のリンクをメールで送る（ログイン不要・14日・2026-11-29 安田さんのご判断） */
+  if($('wzCardMail_go'))$('wzCardMail_go').onclick=function(){
+    var em=$('wzCardMail').value.trim();
+    if(!confirm('カード登録のリンクを '+(em||'契約書の送り先')+' に送ります（14日まで有効・ログイン不要）。前に送ったリンクは使えなくなります。よろしいですか？'))return;
+    say('wzPM','送っています…',true);
+    API.call('POST','/admin/tenants/'+openId+'/school-billing/card-mail',{email:em})
+      .then(function(j){WZC={tid:openId,link:{email:j.email,expiresAt:j.expiresAt,live:true,openedAt:null}};render();setTimeout(function(){say('wzPM','送りました（'+j.email+'）。カードが入ると、自動で「登録ずみ」になります。',true);},50);})
+      .catch(function(e){say('wzPM',e.code==='not_ready'?'Stripe の鍵が入っていないため、カード登録のリンクを作れません（運営の設定を確かめてください）。':e.message);});
+  };
   if($('wzCardLink'))$('wzCardLink').onclick=function(){say('wzPM','作成中…',true);
     API.call('POST','/admin/tenants/'+openId+'/school-billing/card-link',{returnUrl:apLoginUrl(),email:($('wzBillMail')||{}).value||''})
       .then(function(j){$('wzCardUrl').value=j.url;$('wzCardUrl').select();say('wzPM','できました。この URL を管理者に送ってください（カードを入れると自動で登録されます）',true);})
@@ -4944,8 +5023,9 @@ function wire(){
       +'・金額はすべて税別で表示し、合計に消費税を足しています。<br>'
       /* ★「初期費用はいただきません」「園児数が定額の人数を超えた月は加算」と書いていた。
          初期設定料はすべての園にかかり、園児数の加算はやめた（2026-11-28 安田さんのご判断） */
-      +'・初期設定料（'+yen(+c.initial_fee_yen>0?+c.initial_fee_yen:INIT_FEE)+'・税別）は、契約時に1回いただきます。キャンペーンをお使いの場合もかかります。<br>'
-      +(c.lump&&LUMP_FALLBACK[c.lump]?('・お支払いは'+esc(lumpInfoOf(c.lump).name)+'（'+yen(lumpInfoOf(c.lump).yen)+'・税別・初期設定料込み）です。一括払いのご請求は別にお送りします。<br>'):'')
+      /* ★2026-11-29 初期設定代行は毎月払いで選ぶオプション。選んでいない園には行を出さない（一括払いは額に含む） */
+      +(!c.lump&&+c.initial_fee_yen>0?'・初期設定代行（'+yen(+c.initial_fee_yen)+'・税別）は、契約時に1回いただきます。キャンペーンをお使いの場合もかかります。<br>':'')
+      +(c.lump&&LUMP_FALLBACK[c.lump]?('・お支払いは'+esc(lumpInfoOf(c.lump).name)+'（'+yen(lumpInfoOf(c.lump).yen)+'・税別・初期設定代行込み）です。一括払いのご請求は別にお送りします。<br>'):'')
       +(c.campaign_months?('・ローンチキャンペーン：'+c.campaign_months+'か月間 '
         +Math.round((1-(+c.campaign_rate||0))*100)+'%OFF。キャンペーン後の最低契約期間は '
         +(c.min_months||6)+'か月です。<br>'):'')
