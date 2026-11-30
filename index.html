@@ -17370,7 +17370,7 @@ var EN_DICT={
 '時 分 ／ 連絡者：':'h  min / Contacted by:',
 '登園（出席）シート（':'Attendance Sheet (',
 '（連絡先にない園児）':'(child not in Contacts)',
-'けがの場所（人の形を押して印を付けます）':'Body part (tap the figure)',
+'けがの場所（人の形を押して印を付けます。印を押すと消えます）':'Body part (tap the figure; tap a mark to remove it)',
 '保育日誌・業務日報（':'Daily Log & Report (',
 '欠席・早退・引き継ぎ':'Absences, Early Departures & Handover',
 '期間をまとめて出力：':'Print date range:',
@@ -18338,7 +18338,7 @@ var EN_DICT={
   '下書き（未保存）':'This is a draft made from your spoken answers. It is not saved yet.',
   '内容を確認して「保存する」を押してください。':'Check the contents and press “Save” if they are correct.',
   '足りない項目：':'Missing: ','追加で質問に答える':'Answer more questions','手で入れる':'Enter by hand','項目はすべて入っています。':'All items are filled in.',
-  '左右が分からなかった部位：':'Body parts without left/right: ','（人の形を押して印を付けてください）':'(tap the figure to mark them)',
+  '左右が分からなかった部位：':'Body parts without left/right: ','（人の形を押して印を付けてください）':'(tap the figure to mark them)','（両方に印を付けました。違うほうの印は押すと消えます）':'(both sides are marked; tap the wrong one to remove it)',
   'SIからの確認と提案':'Checks and suggestions from SI','記録にはまだ入っていません。使うものだけ「この欄に入れる」を押してください。':'These are not in the record yet. Press “Add to this field” only for the ones you want.',
   'この質問に答える':'Answer this question','この欄に入れる':'Add to this field',
   'けがの有無':'Injury','けがの部位と内容':'Injury location and type','発生時の状況':'What happened','その場での対応・処置':'Immediate response / treatment',
@@ -32969,7 +32969,7 @@ function hiyariModal(idx,log,K){
         '<div class="field"'+ms('parentContact')+'><label>保護者への連絡（何を・どのように。連絡前なら予定）'+mt('parentContact')+'</label><textarea id="hy_parent" rows="2">'+esc((r.parentContact||''))+'</textarea></div>'+
         '<div class="field"'+ms('future')+'><label>今後気をつけること'+mt('future')+'</label><textarea id="hy_future" rows="2">'+esc((r.future||''))+'</textarea></div>'+
         '<div class="grid" style="grid-template-columns:1fr 1fr;"><div class="field"><label>備考</label><input id="hy_remarks" value="'+esc(v(r.remarks))+'"></div><div class="field"'+ms('by')+'><label>報告者'+mt('by')+'</label><input id="hy_by" value="'+esc(v(r.by))+'"></div></div></div>'+
-        '<div><label style="margin-bottom:6px;display:block;">けがの場所（人の形を押して印を付けます）<button class="btn btn-sm btn-ghost" id="hy_clear" style="float:right;padding:2px 8px;">クリア</button></label><div style="display:flex;gap:6px;justify-content:center;">'+bodyFigSVG(r.marks,'front',true)+bodyFigSVG(r.marks,'back',true)+'</div>'
+        '<div><label style="margin-bottom:6px;display:block;">けがの場所（人の形を押して印を付けます。印を押すと消えます）<button class="btn btn-sm btn-ghost" id="hy_clear" style="float:right;padding:2px 8px;">クリア</button></label><div style="display:flex;gap:6px;justify-content:center;">'+bodyFigSVG(r.marks,'front',true)+bodyFigSVG(r.marks,'back',true)+'</div>'
           +((r.marks||[]).some(function(x){return x.part;})?'<div style="font-size:12px;text-align:center;margin-top:4px;">'+esc(r.marks.filter(function(x){return x.part;}).map(function(x){return x.part;}).join('・'))+'</div>':'')+'</div>'+
       '</div>'+
       aiVoiceFuHtml('hiyari',hyFu)+
@@ -32978,11 +32978,14 @@ function hiyariModal(idx,log,K){
     /* クラスを変えたら、児童は「—」に戻す。
        前のクラスの子が選ばれたまま残ると、別の子の記録になってしまうため */
     if($('#hy_cls'))$('#hy_cls').onchange=function(){collect();r.child='';render();};
-    m.querySelectorAll('svg[data-side]').forEach(function(svg){svg.onclick=function(e){collect();var rc=svg.getBoundingClientRect();r.marks.push({side:svg.getAttribute('data-side'),x:Math.round((e.clientX-rc.left)/rc.width*100),y:Math.round((e.clientY-rc.top)/rc.height*200)});render();};});
+    m.querySelectorAll('svg[data-side]').forEach(function(svg){svg.onclick=function(e){collect();var rc=svg.getBoundingClientRect(),sd=svg.getAttribute('data-side'),x=Math.round((e.clientX-rc.left)/rc.width*100),y=Math.round((e.clientY-rc.top)/rc.height*200),hit=-1;
+      /* 印の近くを押したらその印を消す（左右が分からず両方に付けた印の、違うほうを消すため・2026-11-30） */
+      r.marks.forEach(function(mk,i){if(hit<0&&mk.side===sd&&Math.abs(mk.x-x)<=7&&Math.abs(mk.y-y)<=7)hit=i;});
+      if(hit>-1)r.marks.splice(hit,1);else r.marks.push({side:sd,x:x,y:y});render();};});
     m.querySelectorAll('[data-hytype]').forEach(function(cb){cb.onchange=function(){var t=cb.getAttribute('data-hytype'),i=r.types.indexOf(t);if(cb.checked&&i<0)r.types.push(t);else if(!cb.checked&&i>-1)r.types.splice(i,1);};});
     m.querySelectorAll('input[name="hy_inj"]').forEach(function(x){x.onchange=function(){collect();if(r.injury==='なし'&&!r.injuryText)r.injuryText='けがなし';if(r.injury==='あり'&&r.injuryText==='けがなし')r.injuryText='';render();};});
     $('#hy_parts').onclick=function(){collect();var ns=hyPartsApply(r,hyPartsFromText(r.injuryText));render();
-      if(ns.length)alert('左右が分からなかった部位：'+ns.join('・')+'\n「右ひざ」のように左右を書くか、人の形を押して印を付けてください。');};
+      if(ns.length)alert('左右が分からなかった部位：'+ns.join('・')+'\n両方に印を付けました。違うほうの印は押すと消えます。');};
     $('#hy_clear').onclick=function(){collect();r.marks=[];render();};
     if($('#hy_voice'))$('#hy_voice').onclick=function(){collect();aiVoiceStart(VO,null);render();};
     $('#hy_cancel').onclick=hyTryClose;
@@ -33487,7 +33490,7 @@ function aiVoiceDraftHtml(kind,miss,d){
     +(miss.length?'<div style="margin-top:4px;color:#A32D2D;"><span>足りない項目：</span>'+aiVoiceLabelsHtml(L,miss)+'</div>'
       +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;"><button type="button" class="btn btn-sm btn-primary" id="aivMore">'+ic('mic')+'追加で質問に答える</button><button type="button" class="btn btn-sm" id="aivHand">手で入れる</button></div>'
       :'<div style="margin-top:4px;color:#27500A;">項目はすべて入っています。</div>')
-    +(d.noSide&&d.noSide.length?'<div style="margin-top:4px;color:#633806;">左右が分からなかった部位：'+esc(d.noSide.join('・'))+'（人の形を押して印を付けてください）</div>':'')
+    +(d.noSide&&d.noSide.length?'<div style="margin-top:4px;color:#633806;">左右が分からなかった部位：'+esc(d.noSide.join('・'))+'（両方に印を付けました。違うほうの印は押すと消えます）</div>':'')
     +'</div>';
 }
 /* SIからの確認と提案（依頼書の追加機能）。記録の本文とは別に出し、「この欄に入れる」を押したものだけ入れる */
@@ -33495,7 +33498,7 @@ function aiVoiceFuHtml(kind,fu){
   if(!fu||!((fu.questions||[]).length||(fu.suggestions||[]).length))return '';
   var L=AIV_LABELS[kind];
   return '<div style="border:1px dashed #8B7FD6;background:#F7F5FE;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:13px;line-height:1.7;">'
-    +'<div style="font-weight:700;display:flex;align-items:center;gap:6px;">'+ic('spark')+'SIからの確認と提案</div>'
+    +'<div style="font-weight:700;display:flex;align-items:center;gap:6px;">'+ic('spark').replace('<svg','<svg style="width:16px;height:16px;flex:none;"')+'SIからの確認と提案</div>'
     +'<div class="muted" style="font-size:11.5px;margin-bottom:6px;">記録にはまだ入っていません。使うものだけ「この欄に入れる」を押してください。</div>'
     +(fu.questions||[]).map(function(x,i){return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0;"><span>・'+esc(x.q)+'</span><button type="button" class="btn btn-sm" data-fuq="'+i+'">'+ic('mic')+'この質問に答える</button></div>';}).join('')
     +(fu.suggestions||[]).map(function(x,i){return '<div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin:6px 0;padding:6px 8px;background:#fff;border-radius:8px;"><span style="flex:1;min-width:200px;"><span class="pill" style="font-size:10.5px;background:#ECE8FB;color:#3C2A8C;">'+esc(L[x.field]||x.field)+'</span> '+esc(x.text)+'</span>'
@@ -33566,8 +33569,8 @@ function hyPartMarks(parts){
   var out=[];
   (parts||[]).forEach(function(p){
     var d=HY_PARTS[p.name];if(!d)return;
-    if(d.lr&&!p.side)return;
-    var sides=d.lr?(p.side==='両'?['右','左']:[p.side]):[''];
+    /* ★左右を言わなかった部位（「膝 すり傷」）は印を付けていなかった（2026-11-30 安田さんのご指摘）。両方に付け、違うほうは押して消してもらう */
+    var sides=d.lr?((p.side==='両'||!p.side)?['右','左']:[p.side]):[''];
     sides.forEach(function(sd){out.push({side:d.v,x:(sd==='左')?100-d.x:d.x,y:d.y,part:sd+p.name});});
   });
   return out;
