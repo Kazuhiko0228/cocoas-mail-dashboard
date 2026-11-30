@@ -18336,6 +18336,16 @@ var EN_DICT={
   /* 安全点検（2026-11-30） */
   '点検して、問題があった場所や項目はありますか？なければ「すべて問題なし」と答えてください。':'Did you find a problem anywhere in the check? If not, say "no problems".','要対応の項目は、どんな異常でしたか？どう直したか（直す予定か）も教えてください。':'What was wrong with the items that need action, and how did you fix them (or how will you)?','点検したのは誰ですか？':'Who did the check?','要対応の項目':'Items that need action','異常の内容と直したこと':'What was wrong and what was done',
   '話して記録する':'Record by talking','質問に答えるだけで、記録の欄に入ります。1つずつ手で入れる必要はありません。':'Just answer the questions and the record fills itself in. No need to fill each field by hand.',
+  /* ヒヤリハットの穴うめの文（2026-11-30）。話すのは日本語なので、英語は意味が分かるように */
+  '下の文の（　）を埋めるように、まとめて話してください。足りないところは、あとで聞き返します。':'Say it all in one go, filling in the blanks in the text below. Anything missing will be asked afterwards.',
+  '（いつ：日付と時刻）、':'(When: date and time),','（クラスと園児の名前）が、':'(class and child\'s name)','（どこで・何をしているとき）に、':'while (where / doing what),',
+  '（何が起きたか）。':'(what happened).','（いつ：日付と時刻）':'(When: date and time)','（何が起きたか）':'(what happened)','けがは（あり：部位と内容／なし）。':'Injury: (yes: where and what / none).','その場では（対応・処置）をしました。':'On the spot we (response / treatment).',
+  '保護者には（何を・どう伝えたか／伝える予定）。':'Parents were told (what and how / plan to tell).','今後は（気をつけること）。':'From now on we will (what to watch out for).','報告者は（名前）です。':'Reported by (name).',
+  '足りないところがあります。番号の順に、まとめて答えてください。':'Some items are missing. Answer them all in one go, in number order.',
+  '聞き返し {0}/{1}回目':'Follow-up {0} of {1}','例「{0}、お迎えのときに伝えます。{1}、青木です。」':'e.g. "{0}, I will tell them at pick-up. {1}, Aoki."',
+  'がどの子か分かりませんでした。下の「児童」で選ぶか、生徒情報の「呼び名・あだ名」に入れておくと次から当たります。':' could not be matched to a child. Choose under “Child” below, or add it to “Nickname” in Students so it matches next time.',
+  '答えが空です。話すか、文字で入れてください。':'The answer is empty. Speak or type it.',
+  'この端末は声に対応していません。文字で入れて「入れる」を押してください。':'This device does not support voice. Type your answer and press “Add”.',
   '声で記録する':'Record by voice','{0}問 答えました・残り {1}問':'{0} answered · {1} left','質問を読み上げる':'Read questions aloud','話し終えたら次へ':'Move on when I stop talking',
   'いつ発生しましたか？日付と時刻を教えてください。':'When did it happen? Please tell me the date and time.',
   '何クラスの、どのお子さんですか？':'Which class, and which child?',
@@ -20523,6 +20533,8 @@ function langRx(key){
   if((m=key.match(/^(.+?) ?様$/)))return m[1];
   if((m=key.match(/^SI（スーパーインテリジェンス）が、(.+) の記録をもとに下書きを作ります。ふだんの言葉でお書きください。$/)))return 'SI (Super Intelligence) drafts from the records of '+m[1]+'. Please write in everyday words.';
   /* サポート閲覧の知らせ（運営の名前と時刻が入る・2026-10-08） */
+  /* けがの左右の聞き返し（部位の名前が入る・2026-11-30） */
+  if((m=key.match(/^けがをしたのは、右と左のどちらの(.+)ですか？（両方なら「両方」）$/)))return 'Which side was hurt, the right or left '+m[1]+'? (Say “both” if both)';
   if((m=key.match(/^いま運営（(.+)）が、サポートのためにこの園の記録を見ています$/)))return 'The Miralink team ('+m[1]+') is viewing this school\'s records to help you';
   if((m=key.match(/^（(.+)まで・読むだけ）。$/)))return ' (until '+m[1]+', read-only). ';
   /* ★辞書で訳した日付は「9/19 (Sat)」とかっこの前に空きがあり、
@@ -33074,6 +33086,10 @@ function hiyariModal(idx,log,K){
       if(add&&txt.indexOf(k)>-1&&info==null){var cur=String(r[k]||'').replace(/\s+$/,'');r[k]=cur?cur+'\n'+f[k]:f[k];}
       else r[k]=f[k];
     }
+    /* ★「戻る」で前のようす（児童・クラスが空）に戻しても、児童とクラスだけは残っていた（空の値は飛ばしていたため・2026-11-30）。
+       前のようすを入れ直すとき（空の値がわざわざ入っているとき）は空に戻す */
+    if(!add&&Object.prototype.hasOwnProperty.call(f,'child')&&f.child===''){r.child='';r.childId='';
+      if(Object.prototype.hasOwnProperty.call(f,'klass')&&!f.klass){r.klass='';hyCls='すべて';}}
     if(f.child){var c=hyChildFind(kids,f.child)||aiVoiceKidIn(f.child);
       if(c){r.child=childFullName(c);r.childId=c.id;r.klass=c.klass||'';if(CLASSES.indexOf(c.klass)>-1)hyCls=c.klass;}
       /* ★伏せた名前（○○君など）をそのまま児童の欄に入れていた。当たらないときは空のままにして、選んでもらう */
@@ -33084,7 +33100,9 @@ function hiyariModal(idx,log,K){
     if(r.injury==='あり'&&r.types.indexOf('怪我')<0)r.types.push('怪我');
     /* ★はじめは人体図の印が「下書きにする」のときだけ付いた（2026-11-30 安田さんのご指摘「けがの場所も言葉から入る？」）。
        答えるたびに、けがの部位と内容の文から印を付ける（左右の分からない部位は下書きのときに知らせる） */
-    if(!info&&r.injury!=='なし'&&r.injuryText){r.marks=(r.marks||[]).filter(function(mk){return !mk.part;});hyPartsApply(r,hyPartsFromText(r.injuryText));}
+    /* ★「戻る」で、けがの部位の文が空の前のようすに戻しても、文から付けた印（part のある印）は残っていた（2026-11-30）。
+       文から付けた印はいったん外し、文があるときだけ付け直す（手で付けた印＝part の無い印はそのまま） */
+    if(!info){r.marks=(r.marks||[]).filter(function(mk){return !mk.part;});if(r.injury!=='なし'&&r.injuryText)hyPartsApply(r,hyPartsFromText(r.injuryText));}
     if(info){
       var ps=(info.parts||[]).slice();
       if(r.injury!=='なし')hyPartsFromText(r.injuryText).forEach(function(p){if(!ps.some(function(x){return x.name===p.name&&(x.side===p.side||!p.side);}))ps.push(p);});
@@ -33604,11 +33622,14 @@ function aiVoiceOpen(o){
   /* 話して文案を作る（CMPV）が開いていたら閉じる。マイクと読み上げは1つずつ */
   if(CMPV)cmpStop();
   /* ★読み上げと「自動で次へ」のチェックは外した（2026-11-30 安田さんのご判断「読み上げは要らない・次へは決まりで」）。読み上げはしない・話し終えて止めたら次へ進む */
-  AIV={o:o,turns:[],vals:{},done:{},tts:false,auto:!!aiVoiceSR(),hist:[],sideQ:[],quiet:!!o.quiet,cur:null,rec:null,local:!memoOnline(),last:[],busy:false,parts:[],draft:'',fu:null,err:''};
+  AIV={o:o,turns:[],vals:{},done:{},tts:false,auto:!!aiVoiceSR(),hist:[],sideQ:[],quiet:!!o.quiet,cur:null,rec:null,local:!memoOnline(),last:[],busy:false,parts:[],draft:'',fu:null,err:'',
+    sides:{},bulk:aiVoiceBulkOn(o)};
+  if(AIV.bulk){aiVoiceBulkNext(true);return;}
   aiVoiceNext();
 }
 function aiVoiceNext(){
   if(!AIV)return;
+  if(AIV.bulk){aiVoiceBulkNext();return;}
   var q=aiVoicePick();
   AIV.cur=q;AIV.draft='';
   if(!q){aiVoiceFinish();return;}
@@ -33707,13 +33728,15 @@ function aiVoiceCopy(o){var c={},k;for(k in o){if(Object.prototype.hasOwnPropert
 function aiVoiceSnap(ans){
   if(!AIV)return;
   var form=null;try{form=AIV.o.get?AIV.o.get():null;}catch(e){}
-  AIV.hist.push({cur:AIV.cur,ans:ans||'',vals:aiVoiceCopy(AIV.vals),done:aiVoiceCopy(AIV.done),parts:AIV.parts.slice(),sideQ:AIV.sideQ.slice(),turns:AIV.turns.length,form:form});
+  AIV.hist.push({cur:AIV.cur,ans:ans||'',vals:aiVoiceCopy(AIV.vals),done:aiVoiceCopy(AIV.done),parts:AIV.parts.slice(),sideQ:AIV.sideQ.slice(),turns:AIV.turns.length,form:form,
+    sides:aiVoiceCopy(AIV.sides||{}),unk:AIV_UNK.slice()});
 }
 function aiVoiceUndo(){
   if(!AIV||AIV.busy||!AIV.hist.length)return;
   if(AIV.rec){try{AIV.rec.abort();}catch(e){}AIV.rec=null;}
   var h=AIV.hist.pop();
   AIV.vals=h.vals;AIV.done=h.done;AIV.parts=h.parts;AIV.sideQ=h.sideQ||[];AIV.turns.length=h.turns;AIV.cur=h.cur;AIV.draft=h.ans;AIV.last=[];
+  AIV.sides=h.sides||{};if(h.unk)AIV_UNK=h.unk;
   /* 散歩・プールは欄を丸ごと前の形に戻す（restore）。出来事は書き足していく欄なので、値を入れ直す形（live）では前の出来事が重なる */
   if(h.form&&AIV.o.restore){try{AIV.o.restore(h.form);}catch(e){}}
   else if(h.form&&AIV.o.live){try{AIV.o.live(h.form);}catch(e){}}
@@ -33739,22 +33762,233 @@ function aiVoiceSideAsk(){
 }
 /* 「右」「左」「両方」の答えを、けがの部位と内容の文に書き足す（「膝 すり傷」→「右膝 すり傷」） */
 function aiVoiceSideAnswer(q,a){
-  var t=aiToHalf(a),sd=/両|どっち|どちらも/.test(t)?'両':(/右/.test(t)&&/左/.test(t))?'両':/右|みぎ/.test(t)?'右':/左|ひだり/.test(t)?'左':'';
+  var sd=aiVoiceSideOf(a);
   AIV.done[q.id]=1;AIV.last=[];AIV.sideQ=AIV.sideQ.filter(function(x){return x.id!==q.id;});
-  if(sd){
-    var txt=String(aiVoiceVals().injuryText||''),done=false;
-    HY_PART_WORDS.filter(function(w){return w[1]===q.sidePart;}).sort(function(x,y){return y[0].length-x[0].length;}).forEach(function(w){
-      if(done)return;var i=txt.indexOf(w[0]);
-      while(i>-1&&/[右左両]/.test(txt.charAt(i-1)))i=txt.indexOf(w[0],i+1);
-      if(i>-1){txt=txt.slice(0,i)+sd+txt.slice(i);done=true;}
-    });
-    if(done){AIV.vals.injuryText=txt;AIV.last=['injuryText'];}
-  }
+  /* ★答えた左右は AIV.sides に覚え、SI の答えで欄が入れ替わるたびに付け直す（aiVoiceSideFix）。
+     はじめは文に1回書き足すだけだったので、あとの SI の答えで「膝 すり傷」に戻り、図には左右両方の印が付いていた（2026-11-30） */
+  if(sd){AIV.sides[q.sidePart]=sd;aiVoiceSideFix();}
   aiVoiceLive();aiVoiceNext();
 }
+/* 「右」「左」「両方」の答えから左右を読む。読めなければ空 */
+function aiVoiceSideOf(a){
+  var t=aiToHalf(a);
+  return /両|どっち|どちらも/.test(t)?'両':(/右|みぎ/.test(t)&&/左|ひだり/.test(t))?'両':/右|みぎ/.test(t)?'右':/左|ひだり/.test(t)?'左':'';
+}
+/* 答えた左右（AIV.sides）を、けがの部位と内容の文と、部位の並び（AIV.parts）に付ける。
+   文：左右の付いていない部位の言葉の前に書き足す（「膝 すり傷」→「右膝 すり傷」）。もう付いていれば何もしない。
+   「手の甲」の中の「手」のように、長い部位の言葉の一部は「手」として数えない */
+function aiVoiceSideFix(){
+  if(!AIV)return;
+  var S=AIV.sides||{},ns=Object.keys(S);if(!ns.length)return;
+  var txt=String(aiVoiceVals().injuryText||''),t0=txt;
+  ns.forEach(function(nm){
+    var sd=S[nm],done=false;
+    HY_PART_WORDS.filter(function(w){return w[1]===nm;}).sort(function(x,y){return y[0].length-x[0].length;}).forEach(function(w){
+      if(done)return;
+      var i=txt.indexOf(w[0]);
+      while(i>-1){
+        var p=i-1;if(txt.charAt(p)==='の')p--;
+        var sided=/[右左両]/.test(txt.charAt(p));
+        var longer=HY_PART_WORDS.some(function(w2){return w2[1]!==nm&&w2[0].length>w[0].length&&txt.substr(i,w2[0].length)===w2[0];});
+        if(sided){done=true;return;}
+        if(!longer)break;
+        i=txt.indexOf(w[0],i+1);
+      }
+      if(i>-1){txt=txt.slice(0,i)+sd+txt.slice(i);done=true;}
+    });
+  });
+  if(txt!==t0){AIV.vals.injuryText=txt;if(AIV.last.indexOf('injuryText')<0)AIV.last.push('injuryText');}
+  var seen={};
+  AIV.parts=AIV.parts.map(function(p){return (S[p.name]&&!p.side)?{name:p.name,side:S[p.name]}:p;})
+    .filter(function(p){var k=p.side+p.name;if(seen[k])return false;seen[k]=1;return true;});
+}
 function aiVoiceLive(){if(AIV&&AIV.o.live){try{AIV.o.live(AIV.vals);}catch(e){}}}
+/* ══ ヒヤリハットは「穴うめの文」でまとめて話す（2026-11-30 安田さんのご依頼）══
+   1問ずつ聞くのをやめ、開いたら下の文（AIV_TPL）を見せる。先生は（　）を埋めるように、1回でまとめて話す。
+   ・答えは SI（/ai/record-voice）に送り、入る欄を全部入れる（名前は呼び名にしてから送る・いままでと同じ）
+   ・まだ入っていない欄があれば、その質問（AIV_QS の文）と「右と左のどちらの〜ですか？」を番号つきで全部出し、1回でまとめて答えてもらう。
+     答えは番号ごとに分けて（aiVoiceSplit）、左右はここで読む（SI の答えに左右が無くても入る）。ほかの欄は SI と、SI が入れなかった欄だけ手元で読んだ値
+   ・聞き返しは AIV_BULK_MAX 回まで。それでも足りなければ、いままでどおり下書きにして足りない欄に色を付ける
+   ・足りない欄が無くなったら、いままでどおり下書き（SIからの確認と提案・保存はふだんの「保存」）
+   ・ほかの記録（保護者対応・散歩など）は、これまでどおり1問ずつ。「この質問に答える」（extra）も1問ずつ */
+var AIV_TPL={hiyari:['（いつ：日付と時刻）、','（クラスと園児の名前）が、','（どこで・何をしているとき）に、','（何が起きたか）。',
+  'けがは（あり：部位と内容／なし）。','その場では（対応・処置）をしました。','保護者には（何を・どう伝えたか／伝える予定）。',
+  '今後は（気をつけること）。','報告者は（名前）です。']};
+var AIV_BULK_MAX=3;
+function aiVoiceBulkOn(o){return !!(o&&AIV_TPL[o.kind]&&!o.extra&&!o.only);}
+/* 足りない欄の質問（番号つきで出す順）。けがの左右は最後に */
+function aiVoiceBulkItems(){
+  var v=aiVoiceVals(),miss=aiVoiceMissing(AIV.o.kind,v),out=[];
+  AIV_QS[AIV.o.kind].forEach(function(q){
+    if(q.skip&&q.skip(v))return;
+    if(q.keys.some(function(k){return miss.indexOf(k)>-1;}))out.push(q);
+  });
+  if(AIV.o.kind==='hiyari'&&v.injury!=='なし'&&v.injuryText&&typeof hyPartsFromText==='function'){
+    hyPartsFromText(v.injuryText).forEach(function(pt){
+      var d=HY_PARTS[pt.name],id='side:'+pt.name;
+      if(!d||!d.lr||pt.side||AIV.sides[pt.name]||out.some(function(x){return x.id===id;}))return;
+      out.push({id:id,keys:['injuryText'],sidePart:pt.name,q:'けがをしたのは、右と左のどちらの'+pt.name+'ですか？（両方なら「両方」）'});
+    });
+  }
+  return out;
+}
+/* 次の回を出す。first：開いたとき。もう入っている欄があり（直す・追加で答える）足りない欄があれば、文ではなく足りない欄の質問から */
+function aiVoiceBulkNext(first){
+  if(!AIV)return;
+  var items=aiVoiceBulkItems(),round;
+  if(first){
+    var v=aiVoiceVals(),any=Object.keys(AIV_LABELS[AIV.o.kind]).some(function(k){return aiVoiceHas(v[k]);});
+    round=(any&&items.length)?1:0;
+  }else{
+    round=(AIV.cur&&AIV.cur.bulk?AIV.cur.round:0)+1;
+    if(!items.length||round>AIV_BULK_MAX){aiVoiceFinish();return;}
+  }
+  AIV.cur=round===0?{id:'tpl',bulk:1,round:0,items:[],q:'次の文の（　）を埋めるように、まとめて話してください。\n'+AIV_TPL[AIV.o.kind].join('\n')}
+    :{id:'more'+round,bulk:1,round:round,items:items,q:'足りないところを番号の順に聞きます。\n'+items.map(function(x,i){return (i+1)+'、'+x.q;}).join('\n')};
+  AIV.draft='';
+  aiVoicePaint(AIV.err&&AIV.local?AIV.err:'');
+  /* 自動で開いたときは、マイクを勝手に始めない。聞き返しの回は、1問ずつのときと同じく続けて聞く */
+  if(AIV.quiet){AIV.quiet=false;return;}
+  var q=AIV.cur;
+  if(round>0)aiVoiceSay('',function(){if(AIV&&AIV.cur===q&&AIV.auto&&!AIV.busy)aiVoiceListen();});
+}
+/* 番号つきの答え「1、お迎えのときに伝えます。2、青木です。3、右です。」を n 個に分ける。
+   番号は 1・１・一・1番・1つ目 のどれでも。1から順に探すので、「10時」の「1」のような数は番号にしない。
+   番号が1つも無ければ、質問が1つのときは答え全部、2つ以上なら null（分けられない） */
+function aiVoiceSplit(a,n){
+  var s=aiToHalf(String(a||'')),K='一二三四五六七八九十',from=0,mk=[],i,re,m,found=0;
+  for(i=1;i<=n;i++){
+    re=new RegExp('(^|[\\s、。,!?！？])(?:'+i+'(?![0-9])(?:\\s*(?:番目|番|つ目)(?:は)?\\s*[、,:：)）.]?|\\s*[、,:：)）]|\\.(?![0-9])|\\s+)'
+      +(i<=10?'|'+K.charAt(i-1)+'(?:\\s*(?:番目|番|つ目)(?:は)?\\s*[、,:：)）]?|[、,:：)）]))':')'),'g');
+    re.lastIndex=from;m=re.exec(s);
+    if(!m){mk.push(null);continue;}
+    mk.push({s:m.index+m[1].length,e:m.index+m[0].length});from=m.index+m[0].length;found++;
+  }
+  var tidy=function(x){return String(x||'').replace(/^[\s、。,.]+|[\s、。,.]+$/g,'');};
+  if(!found)return n===1?[tidy(s)]:null;
+  return mk.map(function(p,j){
+    if(!p)return '';
+    var end=s.length,k;
+    for(k=j+1;k<mk.length;k++){if(mk[k]){end=mk[k].s;break;}}
+    return tidy(s.slice(p.e,end));
+  });
+}
+/* 答えの中の在園児。姓名・名前で当たらなければ、呼び名にする仕組み（名字＋くん・あだ名など）で当てる */
+function aiVoiceKidAny(t){
+  var c=aiVoiceKidIn(t);if(c)return c;
+  var h=aiVoiceHide(t,aiVoiceMap(AIV?AIV.o.kind:'hiyari')),mm=/児[A-Z]{1,3}/.exec(h);
+  return mm?(miraMap().byCode[mm[0]]||null):null;
+}
+/* 答えの中の職員。姓名・名字＋先生／さんで当たらなければ、呼び名にする仕組み（その園で1人だけの名字）で当てる。当たらなければ空 */
+function aiVoiceStaffAny(t){
+  var s=aiVoiceStaffIn(t);if(s[0])return s[0];
+  var M=aiVoiceMap(AIV?AIV.o.kind:'hiyari'),mm=/職員\d+/.exec(aiVoiceHide(t,M));
+  return mm?(M.back[mm[0]]||''):'';
+}
+/* SI につながらないとき・SI が入れなかった欄に、まとめて話した文から入れる値。
+   日付・時刻・園児とクラス・けがの有無は読み、文は「けがは」「その場では」「保護者には」「今後は」「報告者は」で欄に分け、
+   どれにも当たらない文は発生時の状況に入れる */
+function aiVoiceBulkLocal(a){
+  var f={},t=aiToHalf(a),c,s,rest=[];
+  c=aiVoiceDate(t);if(c)f.date=c;
+  s=aiVoiceTime(t);if(s)f.time=s;
+  c=aiVoiceKidAny(a);if(c){f.child=childFullName(c);if(c.klass)f.klass=c.klass;}
+  s=CLASSES.filter(function(x){return x&&t.indexOf(x)>-1;})[0];if(s&&!f.klass)f.klass=s;
+  String(a||'').split(/[。．\n]+/).forEach(function(x){
+    x=x.replace(/^[\s、,]+|[\s、,]+$/g,'');if(!x)return;
+    var y;
+    if(/^(けが|怪我|ケガ)/.test(x)){
+      y=x.replace(/^(けが|怪我|ケガ)(は|が)?[\s、,]*/,'');
+      if(!hyPartsFromText(y).length&&/(なし|無し|ない|ありません|なかった|しませんでした)/.test(y)){f.injury='なし';f.injuryText='けがなし';}
+      else{f.injury='あり';y=y.replace(/^(あり|ありました|有り)(で|です)?[\s、,：:]*/,'').replace(/です$/,'');if(y)f.injuryText=y;}
+      return;}
+    if(/^その場では/.test(x)){y=x.replace(/^その場では[\s、,]*/,'');if(y)f.treatment=y+'。';return;}
+    if(/^保護者(には|に|へは|へ)/.test(x)){y=x.replace(/^保護者(には|に|へは|へ)[\s、,]*/,'');if(y)f.parentContact=y+'。';return;}
+    if(/^今後(は)?/.test(x)){y=x.replace(/^今後(は)?[\s、,]*/,'');if(y)f.future=y+'。';return;}
+    if(/^報告者/.test(x)){y=x.replace(/^報告者(は|が)?[\s、,]*/,'').replace(/(です|でした)$/,'');var st=aiVoiceStaffAny(y);if(st||y)f.by=st||y;return;}
+    rest.push(x+'。');
+  });
+  if(rest.length)f.content=rest.join('');
+  return f;
+}
+/* 「入れる」・話し終えたとき */
+function aiVoiceBulkSubmit(){
+  if(!AIV||AIV.busy)return;
+  var q=AIV.cur,ta=$('#aivA');if(!q||!ta)return;
+  var a=String(ta.value||'').replace(/^\s+|\s+$/g,'');
+  if(!a){var st=$('#aivSt');if(st)st.textContent='答えが空です。話すか、文字で入れてください。';return;}
+  if(AIV.rec){try{AIV.rec.abort();}catch(e){}AIV.rec=null;}
+  aiVoiceSnap(a);
+  AIV.turns.push({q:q.q,a:a});AIV.last=[];AIV_UNK=[];
+  var lf={};
+  if(q.round===0)lf=aiVoiceBulkLocal(a);
+  else{
+    var parts=aiVoiceSplit(a,q.items.length),nSide=q.items.filter(function(x){return x.sidePart;}).length;
+    q.items.forEach(function(it,i){
+      var t=parts?parts[i]:'';
+      /* 左右：番号で分けられなかったときも、左右の質問が1つだけなら答え全体から読む */
+      if(it.sidePart){var sd=aiVoiceSideOf(t||(!parts&&nSide===1?a:''));if(sd)AIV.sides[it.sidePart]=sd;return;}
+      if(!t)return;
+      var g;
+      if(it.id==='who'){g={};var c=aiVoiceKidAny(t);if(c){g.child=childFullName(c);if(c.klass)g.klass=c.klass;}}
+      else if(it.id==='by'){var tb=t.replace(/(です|でした)$/,'');g={by:aiVoiceStaffAny(tb)||tb};}
+      else{g=aiVoiceLocal(AIV.o.kind,it,t);
+        /* 文の欄は、番号で分けたときに外れた「。」を付け直す */
+        ['content','treatment','parentContact','future'].forEach(function(k){if(g[k]&&!/[。．.!?！？]$/.test(g[k]))g[k]+='。';});}
+      for(var k in g){if(Object.prototype.hasOwnProperty.call(g,k)&&!aiVoiceHas(lf[k]))lf[k]=g[k];}
+    });
+  }
+  /* SI の答えを先に入れ、SI が入れなかった欄にだけ手元で読んだ値を入れる。左右は最後に付け直す */
+  aiVoiceAsk(false,function(f){if(f)aiVoiceMerge(f);aiVoiceMerge(lf,true);aiVoiceSideFix();aiVoiceLive();aiVoiceBulkNext();});
+}
+/* 穴うめの文の（　）に色を付ける */
+function aiVoiceTplHtml(lines){
+  var re=new RegExp('（[^）]*）','g');
+  return lines.map(function(l){return '<div>'+esc(l).replace(re,function(x){return '<span style="color:#185FA5;background:#E3EEFB;border-radius:4px;padding:0 3px;">'+x+'</span>';})+'</div>';}).join('');
+}
+function aiVoiceBulkPaint(msg){
+  if(!AIV)return;
+  var box=AIV.o.box();if(!box)return;
+  var q=AIV.cur||{round:0,items:[]},L=AIV_LABELS[AIV.o.kind],sr=!!aiVoiceSR(),dis=AIV.busy?' disabled':'';
+  var v=aiVoiceVals(),unk=(AIV_UNK.length&&!aiVoiceHas(v.child))?AIV_UNK:[];
+  box.innerHTML='<div class="aiv-box" style="border:2px solid #378ADD;background:#F3F8FE;border-radius:10px;padding:12px 14px;margin-bottom:12px;">'
+    +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;">'
+      +'<b style="font-size:14px;">話して記録する</b>'
+      +(q.round>0?'<span class="muted" style="font-size:12px;">'+esc('聞き返し '+q.round+'/'+AIV_BULK_MAX+'回目')+'</span>':'')
+      +'<span style="flex:1;"></span>'
+    +'</div>'
+    +(q.round===0
+      ?'<div class="muted" style="font-size:12.5px;margin:-2px 0 6px;">下の文の（　）を埋めるように、まとめて話してください。足りないところは、あとで聞き返します。</div>'
+        +'<div style="font-size:15px;font-weight:700;line-height:1.75;margin:2px 0 8px;padding:8px 10px;background:#fff;border-radius:8px;">'+aiVoiceTplHtml(AIV_TPL[AIV.o.kind])+'</div>'
+      :'<div style="font-size:14px;font-weight:700;margin:2px 0 4px;">足りないところがあります。番号の順に、まとめて答えてください。</div>'
+        +(unk.length?'<div style="font-size:12.5px;color:#633806;margin-bottom:4px;">「'+esc(unk.join('」「'))+'」<span>がどの子か分かりませんでした。下の「児童」で選ぶか、生徒情報の「呼び名・あだ名」に入れておくと次から当たります。</span></div>':'')
+        +'<ol style="margin:0 0 6px 1.4em;padding:0;font-size:14px;line-height:1.8;">'+q.items.map(function(x){return '<li><span>'+esc(x.q)+'</span></li>';}).join('')+'</ol>'
+        +'<div class="muted" style="font-size:12px;margin-bottom:8px;">例「1、お迎えのときに伝えます。2、青木です。」</div>')
+    +'<textarea id="aivA" class="lk-skip" rows="'+(q.round===0?4:3)+'" data-nolang="1" placeholder="文字でも入力できます"'+dis+'>'+esc(AIV.draft||'')+'</textarea>'
+    +'<div id="aivSt" style="font-size:12.5px;color:#633806;min-height:18px;margin:4px 0;">'+esc(msg||(sr?'':'この端末は声に対応していません。文字で入れて「入れる」を押してください。'))+'</div>'
+    +(AIV.last.length?'<div style="font-size:12.5px;color:#27500A;margin-bottom:6px;"><span>入った欄：</span>'+aiVoiceLabelsHtml(L,AIV.last)+'</div>':'')
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">'
+      +(sr?'<button type="button" class="btn btn-primary lk-skip" id="aivMic"'+dis+'>'+ic('mic')+'話す</button>':'')
+      +'<button type="button" class="btn lk-skip'+(sr?'':' btn-primary')+'" id="aivNext"'+dis+'>入れる</button>'
+      +'<button type="button" class="btn lk-skip" id="aivBack"'+((AIV.busy||!AIV.hist.length)?' disabled':'')+'>戻る</button>'
+      +'<span style="flex:1;"></span>'
+      +(q.round>0?'<button type="button" class="btn lk-skip" id="aivEnd"'+dis+'>下書きにする</button>':'')
+      +'<button type="button" class="btn btn-ghost lk-skip" id="aivX">やめる</button>'
+    +'</div>'
+    +'</div>';
+  var ta=$('#aivA');
+  if(ta)ta.oninput=function(){if(AIV)AIV.draft=ta.value;};
+  var b;
+  if((b=$('#aivMic')))b.onclick=aiVoiceListen;
+  if((b=$('#aivNext')))b.onclick=aiVoiceSubmit;
+  if((b=$('#aivBack')))b.onclick=aiVoiceUndo;
+  if((b=$('#aivEnd')))b.onclick=function(){if(AIV.rec){try{AIV.rec.abort();}catch(e){}AIV.rec=null;}aiVoiceFinish();};
+  if((b=$('#aivX')))b.onclick=function(){if(AIV.turns.length&&!AIV.o.saved&&!confirm('答えを使わずにやめますか？'))return;aiVoiceStop();};
+  aiVoiceMicPaint();
+}
 function aiVoiceSubmit(){
   if(!AIV||AIV.busy)return;
+  if(AIV.bulk){aiVoiceBulkSubmit();return;}
   var q=AIV.cur,ta=$('#aivA');if(!q||!ta)return;
   var a=String(ta.value||'').replace(/^\s+|\s+$/g,'');
   if(!a){var s=$('#aivSt');if(s)s.textContent='答えが空です。話すか、文字で入れてください。「とばす」で次の質問へ進めます。';return;}
@@ -33778,7 +34012,7 @@ function aiVoiceSubmit(){
   AIV_UNK=[];
   /* noSI：SI につながらなかったときだけ入れる値（安全点検のメモなど） */
   var lns=lf.noSI;delete lf.noSI;
-  aiVoiceAsk(false,function(f){if(f)aiVoiceMerge(f);else if(lns)aiVoiceMerge(lns,true);aiVoiceMerge(lf,true);aiVoiceSideAsk();aiVoiceLive();aiVoiceNext();aiVoiceUnkNote();});
+  aiVoiceAsk(false,function(f){if(f)aiVoiceMerge(f);else if(lns)aiVoiceMerge(lns,true);aiVoiceMerge(lf,true);aiVoiceSideFix();aiVoiceSideAsk();aiVoiceLive();aiVoiceNext();aiVoiceUnkNote();});
 }
 /* 欄の値を SI に読み取らせる。final のときは、追加の質問と候補（再発防止策・保護者へのフォロー）も */
 function aiVoiceAsk(final,cb){
@@ -33829,7 +34063,7 @@ function aiVoiceFinish(){
     aiVoiceStop();
     if(info.turns)o.done(info.vals,info);
   };
-  if(AIV.turns.length&&!AIV.local&&memoOnline()&&!AIV.o.extra){aiVoicePaint('下書きにしています…');aiVoiceAsk(true,function(f){if(f)aiVoiceMerge(f);go();});}
+  if(AIV.turns.length&&!AIV.local&&memoOnline()&&!AIV.o.extra){aiVoicePaint('下書きにしています…');aiVoiceAsk(true,function(f){if(f)aiVoiceMerge(f);aiVoiceSideFix();go();});}
   else go();
 }
 function aiVoiceStop(){
@@ -33846,6 +34080,7 @@ function aiVoiceDrop(owner){if(AIV&&AIV.o.owner===owner)aiVoiceStop();}
 /* ★読み上げ・自動で次へのチェックの欄は 2026-11-30 に外した。好みを残す aiVoicePrefSave と欄の配線も、使う所が無いので外した */
 function aiVoicePaint(msg){
   if(!AIV)return;
+  if(AIV.bulk){aiVoiceBulkPaint(msg);return;}
   var box=AIV.o.box();if(!box)return;
   var q=AIV.cur,L=AIV_LABELS[AIV.o.kind],left=q?aiVoiceLeft():0,sr=!!aiVoiceSR();
   box.innerHTML='<div class="aiv-box" style="border:2px solid #378ADD;background:#F3F8FE;border-radius:10px;padding:12px 14px;margin-bottom:12px;">'
