@@ -32889,7 +32889,10 @@ function hiyariModal(idx,log,K){
   var hyDraft=null,hyFu=null;   /* 声で作った下書きのしるし・SIからの確認と提案 */
   function v(x){return (x||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;');}
   var m=el('div',{class:'modal-bg'});$('#modalRoot').appendChild(m);
-  m.addEventListener('click',function(e){if(e.target===m){aiVoiceDrop(m);m.remove();}});
+  /* ★保存していない内容があるのに、外を押す・キャンセルで黙って閉じて消えていた（2026-11-30 安田さんのご指摘「保存しないで間違って消しちゃう可能性ない？」）。閉じる前に確かめる */
+  var _hyOpen0=null;
+  function hyTryClose(){collect();if(_hyOpen0&&JSON.stringify(r)!==_hyOpen0&&!confirm('保存していない内容があります。閉じると消えます。閉じますか？'))return;aiVoiceDrop(m);m.remove();}
+  m.addEventListener('click',function(e){if(e.target===m)hyTryClose();});
   /* いま選んでいるクラスの在園児だけを、児童のプルダウンに出す */
   function hyKidList(){return (hyCls==='すべて')?kids:kids.filter(function(c){return c.klass===hyCls;});}
   /* 確定したあとに直したところを、赤文字で残すための見比べ用 */
@@ -32929,7 +32932,7 @@ function hiyariModal(idx,log,K){
   function firstMissEl(){var mi=aiVoiceMissing('hiyari',vals())[0],map={date:'hy_date',time:'hy_time',child:'hy_child',injury:'hy_inj_y',injuryText:'hy_injtext',content:'hy_content',treatment:'hy_treat',parentContact:'hy_parent',future:'hy_future',by:'hy_by'};return mi?$('#'+map[mi]):null;}
   var VO={kind:'hiyari',m:m,get:vals,apply:apply,rerender:function(){render();},firstMissEl:firstMissEl,fu:function(){return hyFu||{questions:[],suggestions:[]};},
     ignore:function(){return isNew&&!hyDraft?['date']:null;}};
-  function render(){
+  function render(){if(_hyOpen0===null){_hyOpen0='';setTimeout(function(){collect();_hyOpen0=JSON.stringify(r);},0);}
     var miss=hyDraft?aiVoiceMissing('hiyari',{date:r.date,time:r.time,child:r.child,injury:r.injury,injuryText:r.injuryText,content:r.content,treatment:r.treatment,parentContact:r.parentContact,future:r.future,by:r.by}):[];
     /* 下書きで足りない欄に色を付ける */
     var ms=function(k){return miss.indexOf(k)>-1?' style="outline:2px solid #E24B4A;outline-offset:3px;border-radius:6px;"':'';};
@@ -32972,7 +32975,7 @@ function hiyariModal(idx,log,K){
       if(ns.length)alert('左右が分からなかった部位：'+ns.join('・')+'\n「右ひざ」のように左右を書くか、人の形を押して印を付けてください。');};
     $('#hy_clear').onclick=function(){collect();r.marks=[];render();};
     $('#hy_voice').onclick=function(){collect();aiVoiceStart(VO,null);};
-    $('#hy_cancel').onclick=function(){aiVoiceDrop(m);m.remove();};
+    $('#hy_cancel').onclick=hyTryClose;
     $('#hy_save').onclick=function(){
       collect();
       aiVoiceDrop(m);
@@ -33384,7 +33387,6 @@ function aiVoicePaint(msg){
       +'<button type="button" class="btn lk-skip" id="aivEnd"'+(AIV.busy?' disabled':'')+'>下書きにする</button>'
       +'<button type="button" class="btn btn-ghost lk-skip" id="aivX">やめる</button>'
     +'</div>'
-    +'<div class="muted" style="font-size:11px;line-height:1.6;margin-top:8px;">音声は、Chrome なら Google、Safari なら Apple の仕組みで文字にします。SI には名前を伏せた文字だけを送ります。</div>'
     +'</div>';
   var ta=$('#aivA');
   if(ta)ta.oninput=function(){if(AIV)AIV.draft=ta.value;};
@@ -33753,7 +33755,6 @@ function cmpPaint(msg){
       +(V.stage==='more'?'<button type="button" class="btn lk-skip" id="cmvEnd"'+(V.busy?' disabled':'')+'>文案にする</button>':'')
       +'<button type="button" class="btn btn-ghost lk-skip" id="cmvX">やめる</button>'
     +'</div>'
-    +'<div class="muted" style="font-size:11px;line-height:1.6;margin-top:8px;">音声は、Chrome なら Google、Safari なら Apple の仕組みで文字にします。SI には名前を伏せた文字だけを送ります。</div>'
     +'</div>';
   var ta=$('#cmvA');if(ta)ta.oninput=function(){if(CMPV)CMPV.draft=ta.value;};
   var b;
@@ -34476,7 +34477,10 @@ function kujoModal(idx,log,K){
   var kids=enrolled(),kjDraft=null,kjFu=null;
   function v(x){return String(x==null?'':x).replace(/&/g,'&amp;').replace(/"/g,'&quot;');}
   var m=el('div',{class:'modal-bg'});$('#modalRoot').appendChild(m);
-  m.addEventListener('click',function(e){if(e.target===m){aiVoiceDrop(m);m.remove();}});
+  /* ★保存していない内容があるのに、外を押す・キャンセルで黙って閉じて消えていた（2026-11-30 安田さんのご指摘「保存しないで間違って消しちゃう可能性ない？」）。閉じる前に確かめる */
+  var _kjOpen0=null;
+  function kjTryClose(){kjCollect();if(_kjOpen0&&JSON.stringify(r)!==_kjOpen0&&!confirm('保存していない内容があります。閉じると消えます。閉じますか？'))return;aiVoiceDrop(m);m.remove();}
+  m.addEventListener('click',function(e){if(e.target===m)kjTryClose();});
   /* 確定したあとに直したところを、赤文字で残すための見比べ用 */
   var KJ_F=[{k:'kind',l:'種類'},{k:'date',l:'受付日'},{k:'time',l:'受付の時刻'},{k:'doDate',l:'対応日'},{k:'doTime',l:'対応の時刻'},
             {k:'way',l:'受付方法'},{k:'wayOther',l:'受付方法（その他）'},{k:'person',l:'保護者名'},{k:'child',l:'対象の園児'},{k:'klass',l:'クラス'},
@@ -34520,7 +34524,7 @@ function kujoModal(idx,log,K){
   function firstMissEl(){var mi=aiVoiceMissing('kujo',kjMissVals())[0],map={date:'kj_date',way:'kj_way',kind:'kj_kind',person:'kj_person',content:'kj_content',shori:'kj_shori',policy:'kj_policy',nextWhat:'kj_nwhat',nextWho:'kj_nwho',nextDue:'kj_ndue',by:'kj_by',writer:'kj_writer'};return mi?$('#'+map[mi]):null;}
   var VO={kind:'kujo',m:m,get:kjVals,apply:apply,rerender:function(){kjRender();},firstMissEl:firstMissEl,fu:function(){return kjFu||{questions:[],suggestions:[]};},
     ignore:function(){return isNew&&!kjDraft?['date']:null;}};
-  function kjRender(){
+  function kjRender(){if(_kjOpen0===null){_kjOpen0='';setTimeout(function(){kjCollect();_kjOpen0=JSON.stringify(r);},0);}
   var miss=kjDraft?aiVoiceMissing('kujo',kjMissVals()):[];
   var ms=function(k){return miss.indexOf(k)>-1?' style="outline:2px solid #E24B4A;outline-offset:3px;border-radius:6px;"':'';};
   var mt=function(k){return miss.indexOf(k)>-1?' <span style="color:#A32D2D;font-weight:700;">未入力</span>':'';};
@@ -34565,7 +34569,7 @@ function kujoModal(idx,log,K){
     +'<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:8px;">'
       +'<button class="btn lk-skip" id="kj_cancel">キャンセル</button>'
       +'<button class="btn btn-primary" id="kj_save">保存</button></div></div>';
-  $('#kj_cancel').onclick=function(){aiVoiceDrop(m);m.remove();};
+  $('#kj_cancel').onclick=kjTryClose;
   $('#kj_voice').onclick=function(){kjCollect();aiVoiceStart(VO,null);};
   $('#kj_way').onchange=function(){$('#kj_wayother').style.display=$('#kj_way').value==='その他'?'':'none';};
   $('#kj_child').onchange=function(){var c=hyChildFind(kids,$('#kj_child').value);if(c&&c.klass)$('#kj_cls').value=c.klass;};
