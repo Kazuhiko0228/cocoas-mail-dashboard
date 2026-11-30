@@ -13306,6 +13306,21 @@ function renderMenu(){
    先生が毎日つかう画面から順に埋めています。
    園長・管理者だけが使う画面（監査・請求・営業）は、まだ入れていません。 */
 var EN_DICT={
+/* 未来WA の登録用QR（2026-12-01） */
+'未来WA の登録用QR（ご家庭ごと）':'Mirai WA registration QR (per family)',
+'登録用QRは、園の管理者・マネージャーが出せます。':'Registration QR codes can be issued by school admins and managers.',
+'この端末はサーバにつないでいないため、登録用QRは出せません。ログインすると、ここで出せます。':'This device is not connected to the server, so QR codes cannot be issued. Log in to issue them here.',
+'ご家庭ごとの QR を印刷して配ります。保護者がスマホのカメラで読むと未来WA が開き、':'Print and hand out a QR code for each family. When a parent scans it with their phone camera, Mirai WA opens and ',
+'メールアドレスとパスワードを決めるだけで':'they only need to choose an email and password',
+'登録できます。':' to register.',
+'登録済み':'Registered','まだ登録していません':'Not registered yet',
+'QR を見る・印刷':'View / print QR','作り直す':'Reissue',
+'登録用QRを作り直しました。新しい QR を印刷して渡してください':'Reissued the QR code. Please print and hand out the new one.',
+'未来WA（ミライワ）ご登録のご案内':'Mirai WA registration guide','の保護者さま':' — to the parents of',
+'スマホのカメラで、左の QR コードを読み取ります':'Scan the QR code on the left with your phone camera',
+'未来WA が開きます。園の名前とお子さまの名前を確かめます':'Mirai WA opens. Check the school and your child\'s name',
+'メールアドレスとパスワードを決めて「登録する」を押します':'Choose an email and password, then tap “Register”',
+
 /* ★4つの入れ物（顔写真・職員の資格証・園児のサイン済み書類・スクールガイド）を
    園の記録に載せたときの対訳（2026-09-19 安田さんのご判断）。
    日本語だけ直すと、英語表示にしている園に古い約束が残る。 */
@@ -22587,7 +22602,10 @@ function renderWaOpen(){
     /* ★保護者アカウントを園で作る手だてが無く、運営に頼むしかなかった。
        未来WA は保護者が入れなければ何も始まらないので、ここに置く。
        サーバ側で管理者だけに絞られているので、画面もそれに合わせる。 */
-    body='<div class="card" id="waPaCard"><h3>'+ic('users')+'保護者アカウント新規発行</h3>'
+    /* ★2026-12-01 QR コードでスクール登録（家庭ごとの登録用QR）を、招待メール・紙の発行より上に置く */
+    body='<div class="card" id="waQrCard"><h3>'+ic('users')+'未来WA の登録用QR（ご家庭ごと）</h3>'
+      +'<div class="muted" style="margin:-4px 0 12px;">読み込んでいます…</div></div>'
+      +'<div class="card" id="waPaCard"><h3>'+ic('users')+'保護者アカウント新規発行</h3>'
       +'<div class="muted" style="margin:-4px 0 12px;">読み込んでいます…</div></div>';
   }else{
     body='<div class="card">'
@@ -22613,7 +22631,7 @@ function renderWaOpen(){
     c.onclick=function(){var k=c.getAttribute('data-watab');if(k===WA_VIEW)return;WA_VIEW=k;renderWaOpen();try{egBrandWa();}catch(e){}};
     c.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();c.click();}};
   });
-  if(WA_VIEW==='accounts')waParentCard();
+  if(WA_VIEW==='accounts'){waQrCard();waParentCard();}
   if(WA_VIEW==='manual')waManualLoad();
   if(WA_VIEW==='about'){
     /* ★枠（iframe）は文字の組み立て（innerHTML）で書くと、画面の守りに消される。部品として作って差し込む。
@@ -23003,6 +23021,150 @@ function waParentDraw(list){
         waGuideModal({cid:a?a.child_ref:'',email:(j&&j.parent&&j.parent.email)||(a?a.email:''),pw:pw,title:'パスワードを作り直しました'});
       }).catch(function(e){alert(e.message);});
   };});
+}
+
+/* ══ 未来WA の登録用QR（2026-12-01 安田さんのご判断「家庭ごとの QR・読むだけで結びつく」）══
+   ご家庭ごとに1枚。保護者がスマホのカメラで読むと未来WA が開き、園の名前とお子さまの名前を確かめて、
+   メールとパスワードを決めると登録できる（招待メールと並べて使う。メールの無いご家庭にも配れる）。
+   ・同じご家庭の QR は何度出しても同じ（印刷し直しても、前に配った紙が使える）。期限は30日・登録に1回だけ
+   ・紙をなくした・ほかの人に渡ったときは「作り直す」。前の QR は使えなくなる
+   ・出せるのは管理者・マネージャー（サーバで絞ってある） */
+var WAQ={list:null,school:'',days:30,klass:''};
+function waQrCard(){
+  var c=$('#waQrCard'); if(!c)return;
+  var head='<h3>'+ic('users')+'未来WA の登録用QR（ご家庭ごと）</h3>';
+  var role=(typeof currentRole==='function')?currentRole():null;
+  if(role&&role!=='管理者'&&role!=='マネージャー'){
+    c.innerHTML=head+'<div class="muted" style="font-size:12.5px;line-height:1.9;">登録用QRは、園の管理者・マネージャーが出せます。</div>';
+    return;
+  }
+  if(!(typeof API_LIVE!=='undefined'&&API_LIVE&&API.base()&&API.token())){
+    c.innerHTML=head+'<div class="muted" style="font-size:12.5px;line-height:1.9;">この端末はサーバにつないでいないため、登録用QRは出せません。ログインすると、ここで出せます。</div>';
+    return;
+  }
+  c.innerHTML=head+'<div class="muted" style="margin:-4px 0 12px;">読み込んでいます…</div>';
+  API.call('POST','/parents/join-qr',{}).then(function(j){
+    WAQ.list=j.families||[];WAQ.school=j.school||'';WAQ.days=j.days||30;waQrDraw();
+  }).catch(function(e){
+    c.innerHTML=head+'<div class="muted" style="font-size:12.5px;">読み込めませんでした：'+esc(e.message)+'</div>';
+  });
+}
+function waQrKidNames(f){return (f.children||[]).map(function(k){return k.child;}).join('・');}
+function waQrKlasses(){
+  var o=[];(WAQ.list||[]).forEach(function(f){(f.children||[]).forEach(function(k){if(k.klass&&o.indexOf(k.klass)<0)o.push(k.klass);});});
+  return o;
+}
+function waQrShown(){
+  return (WAQ.list||[]).filter(function(f){
+    return !WAQ.klass||(f.children||[]).some(function(k){return k.klass===WAQ.klass;});
+  });
+}
+function waQrDraw(){
+  var c=$('#waQrCard'); if(!c)return;
+  var list=waQrShown(),ready=list.filter(function(f){return f.status==='ready';});
+  var done=(WAQ.list||[]).filter(function(f){return f.status==='registered';}).length;
+  var kls=waQrKlasses();
+  c.innerHTML='<h3>'+ic('users')+'未来WA の登録用QR（ご家庭ごと）</h3>'
+    +'<div class="muted" style="margin:-4px 0 12px;font-size:12.5px;line-height:1.9;">'
+    +'ご家庭ごとの QR を印刷して配ります。保護者がスマホのカメラで読むと未来WA が開き、<b>メールアドレスとパスワードを決めるだけで</b>登録できます。'
+    +'ごきょうだいは1枚にまとまります。QR の期限は'+esc(WAQ.days)+'日で、登録に1回だけ使えます。</div>'
+    +'<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">'
+    +'<span class="pill" style="background:#ECE8F7;color:#5128C8;">登録済み '+done+' ／ '+(WAQ.list||[]).length+'家庭</span>'
+    +(kls.length>1?'<select id="waqKlass" style="width:auto;"><option value="">すべてのクラス</option>'
+      +kls.map(function(k){return '<option value="'+esc(k)+'"'+(k===WAQ.klass?' selected':'')+'>'+esc(k)+'</option>';}).join('')+'</select>':'')
+    +(ready.length?'<button class="btn btn-primary btn-sm" id="waqPrintAll">'+ic('printer')+'まだ登録していない'+ready.length+'家庭分を印刷する</button>':'')
+    +'</div>'
+    +(list.length?list.map(function(f){
+      var reg=f.status==='registered';
+      return '<div style="border-top:1px solid var(--line);padding:9px 0;display:flex;gap:9px;align-items:center;flex-wrap:wrap;">'
+        +'<div style="flex:1;min-width:200px;"><div style="font-weight:700;font-size:13px;" data-nolang>'+esc(waQrKidNames(f))+'</div>'
+        +'<div class="muted" style="font-size:11.8px;">'+esc((f.children||[]).map(function(k){return k.klass;}).filter(Boolean).join('・'))
+        +(reg?'':'　／　QR の期限 '+esc(String(f.expiresAt||'').slice(0,10).replace(/-/g,'/')))+'</div></div>'
+        +(reg?'<span class="pill" style="background:#E6F4EA;color:#1E7A3C;">登録済み</span>'
+          :'<span class="pill" style="background:#F1EFE8;color:#5F5E5A;">まだ登録していません</span>'
+          +'<button class="btn btn-sm" data-waqshow="'+esc(f.childId)+'">'+ic('printer')+'QR を見る・印刷</button>'
+          +'<button class="btn btn-sm btn-ghost" data-waqrenew="'+esc(f.childId)+'">作り直す</button>')
+        +'</div>';
+    }).join(''):'<div class="muted" style="font-size:12.5px;padding:8px 0;">在園のお子さまがいません。</div>');
+  if($('#waqKlass'))$('#waqKlass').onchange=function(){WAQ.klass=this.value;waQrDraw();};
+  if($('#waqPrintAll'))$('#waqPrintAll').onclick=function(){waQrPrint(waQrShown().filter(function(f){return f.status==='ready';}));};
+  c.querySelectorAll('[data-waqshow]').forEach(function(b){b.onclick=function(){
+    var f=(WAQ.list||[]).filter(function(x){return x.childId===b.getAttribute('data-waqshow');})[0];if(f)waQrModal(f);
+  };});
+  c.querySelectorAll('[data-waqrenew]').forEach(function(b){b.onclick=function(){
+    if(!confirm('このご家庭の登録用QRを作り直します。\n\n前に配った QR は使えなくなります（紙をなくした・ほかの方に渡ったときに使います）。よろしいですか？'))return;
+    b.disabled=true;
+    API.call('POST','/parents/join-qr/'+encodeURIComponent(b.getAttribute('data-waqrenew'))+'/renew',{}).then(function(){
+      aiToast('登録用QRを作り直しました。新しい QR を印刷して渡してください');waQrCard();
+    }).catch(function(e){alert(e.message);b.disabled=false;});
+  };});
+}
+/* 印刷・画面に出す大きさの QR を作る（読み取りやすいよう誤り訂正は M・余白つき） */
+function waQrUri(text,size,cb){
+  if(typeof QRCode==='undefined'){cb(null);return;}
+  try{
+    var box=document.createElement('div');box.style.cssText='position:absolute;left:-9999px;top:0;';
+    document.body.appendChild(box);
+    new QRCode(box,{text:text,width:size,height:size,correctLevel:QRCode.CorrectLevel.M});
+    setTimeout(function(){
+      var img=box.querySelector('img'),cv=box.querySelector('canvas');
+      var uri=(cv?cv.toDataURL('image/png'):(img?img.src:null));
+      box.remove();cb(uri);
+    },60);
+  }catch(e){cb(null);}
+}
+/* 1家庭1枚の案内（印刷用）。保護者の名前・メールは書かない（紙が人の手に渡っても、お子さまの名前と園名だけ） */
+function waQrSheetHTML(f,uri){
+  return '<div class="waq-sheet" style="page-break-after:always;break-after:page;padding:6mm 4mm;font-family:inherit;color:#2F2B36;">'
+    +'<div style="font-size:12px;color:#5128C8;font-weight:700;letter-spacing:.08em;">未来WA（ミライワ）ご登録のご案内</div>'
+    +'<div style="font-size:20px;font-weight:800;margin:6px 0 2px;">'+esc(WAQ.school||schoolNameFixed()||'')+'</div>'
+    +'<div style="font-size:15px;margin-bottom:12px;"><span data-nolang>'+esc(waQrKidNames(f))+'</span> の保護者さま</div>'
+    +'<div style="display:flex;gap:8mm;align-items:center;flex-wrap:wrap;">'
+    +(uri?'<img src="'+uri+'" alt="登録用QRコード" style="width:62mm;height:62mm;border:1px solid #ddd;padding:3mm;background:#fff;">'
+      :'<div style="width:62mm;padding:6mm;border:1px solid #ddd;font-size:11px;word-break:break-all;">'+esc(f.url)+'</div>')
+    +'<ol style="margin:0;padding-left:5mm;font-size:13.5px;line-height:2;flex:1;min-width:70mm;">'
+    +'<li>スマホのカメラで、左の QR コードを読み取ります</li>'
+    +'<li>未来WA が開きます。園の名前とお子さまの名前を確かめます</li>'
+    +'<li>メールアドレスとパスワードを決めて「登録する」を押します</li>'
+    +'</ol></div>'
+    +'<div style="margin-top:10mm;font-size:12px;line-height:1.9;border-top:1px solid #ddd;padding-top:4mm;">'
+    +'・この QR コードは<b>このご家庭専用</b>です。ほかの方には渡さないでください。<br>'
+    +'・登録に使えるのは1回だけです。期限は <b>'+esc(String(f.expiresAt||'').slice(0,10).replace(/-/g,'/'))+'</b> までです。<br>'
+    +'・次からは、決めたメールアドレスとパスワードでログインします（https://mirai-wa.com）。<br>'
+    +'・読み取れないとき・期限が切れたときは、園にお声がけください。新しい QR をお渡しします。</div>'
+    +'</div>';
+}
+function waQrModal(f){
+  waQrUri(f.url,360,function(uri){
+    var m=el('div',{class:'modal-bg'});
+    m.innerHTML='<div class="modal" style="max-width:640px;">'
+      +'<h3 style="margin:0 0 10px;">登録用QR（<span data-nolang>'+esc(waQrKidNames(f))+'</span>）</h3>'
+      +'<div style="border:1px solid var(--line);border-radius:10px;">'+waQrSheetHTML(f,uri)+'</div>'
+      +'<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">'
+      +'<button class="btn" id="waqClose">閉じる</button><button class="btn btn-primary" id="waqPrint">'+ic('printer')+'印刷する</button></div></div>';
+    document.body.appendChild(m);
+    try{if(typeof langApply==='function')langApply(m);}catch(e){}
+    $('#waqClose').onclick=function(){m.remove();};
+    $('#waqPrint').onclick=function(){m.remove();waQrPrint([f]);};
+  });
+}
+/* まとめて印刷。QR を1枚ずつ作ってから、1家庭1ページで出す */
+function waQrPrint(list){
+  if(!list.length)return;
+  var out=[],i=0;
+  (function next(){
+    if(i>=list.length){
+      var pg=document.getElementById('psfPage');
+      if(!pg){pg=document.createElement('style');pg.id='psfPage';document.head.appendChild(pg);}
+      pg.textContent='@page{size:A4 portrait;margin:12mm;}@media print{html,body{background:#fff!important;}}';
+      var off=function(){var x=document.getElementById('psfPage');if(x)x.textContent='';window.removeEventListener('afterprint',off);};
+      window.addEventListener('afterprint',off);
+      printDoc('未来WA 登録用QR（'+list.length+'家庭）',out.join(''));
+      return;
+    }
+    var f=list[i++];
+    waQrUri(f.url,360,function(uri){out.push(waQrSheetHTML(f,uri));next();});
+  })();
 }
 
 /* ══ 写真販売（データのみ）════════════════════
