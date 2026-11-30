@@ -18329,6 +18329,8 @@ var EN_DICT={
   'この日誌の記録者は誰ですか？':'Who is writing this diary?','保健':'Health',
   '話した内容を記録に入れました':'What you said has been put into the record','内容を確かめて、違うところは直してください。':'Check it and fix anything that is wrong.',
   '答えかけの内容があります。移ると消えます。移りますか？':'You have an answer you have not sent yet. Leaving will discard it. Leave anyway?',
+  /* 安全点検（2026-11-30） */
+  '点検して、問題があった場所や項目はありますか？なければ「すべて問題なし」と答えてください。':'Did you find a problem anywhere in the check? If not, say "no problems".','要対応の項目は、どんな異常でしたか？どう直したか（直す予定か）も教えてください。':'What was wrong with the items that need action, and how did you fix them (or how will you)?','点検したのは誰ですか？':'Who did the check?','要対応の項目':'Items that need action','異常の内容と直したこと':'What was wrong and what was done',
   '話して記録する':'Record by talking','質問に答えるだけで、記録の欄に入ります。1つずつ手で入れる必要はありません。':'Just answer the questions and the record fills itself in. No need to fill each field by hand.',
   '声で記録する':'Record by voice','{0}問 答えました・残り {1}問':'{0} answered · {1} left','質問を読み上げる':'Read questions aloud','話し終えたら次へ':'Move on when I stop talking',
   'いつ発生しましたか？日付と時刻を教えてください。':'When did it happen? Please tell me the date and time.',
@@ -32342,6 +32344,44 @@ function edSafety(){
             {k:'notes',l:'異常の内容と直したこと',deep:true,keyer:'safety'},
             {k:'memo',l:'メモ'},{k:'by',l:'点検者'},{k:'approver',l:'施設長の確認'}];
   var _sfSnap=lockSnap(d,SF_F);
+  /* ── 話して記録する（2026-11-30 安田さんのご依頼）。決まりは recVoiceWire の頭 ──
+     この園で点検している（隠していない）項目の番号と「場所／項目」を SI に渡し、言われた項目の番号を返してもらう */
+  var sfVis=[];(function(){var n=0,hd=safetyHidden();SAFETY_GROUPS.forEach(function(g){g.items.forEach(function(it){if(hd.indexOf(it)<0)sfVis.push({i:n,loc:g.loc,it:it});n++;});});})();
+  var sfBase=null;
+  function sfVals(){
+    if(!d.notes)d.notes={};
+    var all=sfVis.length>0&&sfVis.every(function(x){return !!d.items[x.i];}),ng=sfVis.filter(function(x){return d.items[x.i]==='ng';});
+    return {result:all?(ng.length?'要対応あり':'すべて良'):'',ng:ng.map(function(x){return {i:String(x.i),note:d.notes[x.i]||''};}),
+      ngNote:ng.some(function(x){return !String(d.notes[x.i]||'').replace(/\s/g,'');})?'':'済',memo:d.memo||'',by:d.by||'',
+      _raw:JSON.stringify({items:d.items,notes:d.notes,memo:d.memo||'',by:d.by||''})};
+  }
+  /* 声の答えを入れて残す。始めたときのようす（sfBase）に、答えから分かった結果を重ねる（答えるたびに同じ形で入れ直すので、言い直しも効く） */
+  function sfApply(f,add,info){
+    if(!sfBase)sfBase=JSON.parse(sfVals()._raw);
+    var ngs=Array.isArray(f.ng)?f.ng:[],byI={};
+    ngs.forEach(function(e){if(e&&e.i!=null&&e.i!=='')byI[String(e.i)]=e;});
+    if(f.result||ngs.length){
+      d.items=JSON.parse(JSON.stringify(sfBase.items||{}));d.notes=JSON.parse(JSON.stringify(sfBase.notes||{}));
+      sfVis.forEach(function(x){var e=byI[String(x.i)];
+        if(e){d.items[x.i]='ng';if(e.note)d.notes[x.i]=e.note;}
+        else if(d.items[x.i]!=='ng')d.items[x.i]='ok';});
+    }
+    /* SI につながらないときの「異常の内容」：内容の無い要対応が1つならそこへ、いくつもあればメモへ */
+    if(f.ngNoteText){var em=sfVis.filter(function(x){return d.items[x.i]==='ng'&&!String(d.notes[x.i]||'').replace(/\s/g,'');});
+      if(em.length===1)d.notes[em[0].i]=String(f.ngNoteText);else if(em.length>1&&String(d.memo||'').indexOf(f.ngNoteText)<0)d.memo=(d.memo?String(d.memo).replace(/\s+$/,'')+'\n':'')+f.ngNoteText;}
+    if(f.memo)d.memo=(add&&info==null&&d.memo)?String(d.memo).replace(/\s+$/,'')+'\n'+f.memo:String(f.memo);
+    if(f.by){var st=cmpStaffMatch(f.by);if(st)d.by=st;}
+    if(info){var inf=recVoiceInfo(VO);inf.draft={local:info.local,err:info.err,saved:true};if(info.fu)inf.fu=info.fu;}
+    save();
+  }
+  var VO={kind:'safety',key:recDate,m:$('#recBody'),can:!isLocked(d)||lockCanEdit(d),get:sfVals,apply:sfApply,rerender:function(){edSafety();},
+    begin:function(){sfBase=JSON.parse(sfVals()._raw);},
+    restore:function(f){var o={};try{o=JSON.parse(f._raw||'{}');}catch(e){}d.items=o.items||{};d.notes=o.notes||{};d.memo=o.memo||'';d.by=o.by||'';save();edSafety();},
+    ctx:function(){return {items:sfVis.map(function(x){return {i:x.i,t:x.loc+'／'+x.it};})};},
+    firstMissEl:function(){var mi=aiVoiceMissing('safety',sfVals())[0];
+      if(mi==='result'){var x=sfVis.filter(function(y){return !d.items[y.i];})[0];return x?$('#recBody').querySelector('[data-si="'+x.i+'"]'):null;}
+      if(mi==='ngNote')return $('#recBody').querySelector('[data-sn]');
+      return mi==='by'?$('#sfBy'):null;}};
   var last7='';for(var i=6;i>=0;i--){var dt=iso(addDays(-i));var has=data[dt];last7+='<span class="tag" style="'+(has?'background:#EAF3DE;color:#27500A;':'')+'">'+dt.slice(5).replace('-','/')+(has?' ✓':' —')+'</span> ';}
   var idx=-1,hid=safetyHidden();
   if(!d.notes)d.notes={};
@@ -32357,12 +32397,14 @@ function edSafety(){
   $('#recBody').innerHTML=lockBarHtml(d)+'<div class="card">'+recHead('園施設 安全点検チェック表（毎日）','<input type="date" id="sfDate" value="'+esc(recDate)+'" style="width:160px;"><button class="btn btn-sm btn-primary" id="sfAllOk">'+ic('check')+'すべて「良」にする</button><button class="btn btn-sm" id="sfPrint">'+ic('printer')+'今月分を出力（月間表）</button>'
       /* ★「項目を選ぶ」ボタンはここにあったが、毎日押すものではないので設定の「記録で使う項目」へ移した（2026-09-26） */
       )+
+    recVoiceHTML(VO)+
     '<table><tbody>'+rows+'</tbody></table>'+
     '<div class="grid" style="grid-template-columns:2fr 1fr;margin-top:12px;"><div class="field" style="margin:0;"><label>メモ（要対応の内容・対応など）</label><input id="sfMemo" value="'+esc((d.memo||''))+'"></div><div class="field" style="margin:0;"><label>点検者サイン</label><select id="sfBy"><option value="">選択</option>'+DB.staff.map(function(st){return '<option'+(st.name===d.by?' selected':'')+'>'+st.name+'</option>';}).join('')+'</select></div></div>'+
     /* 施設長の確認（自治体の様式の「施設長」欄）。確定とは別に、見たことを残す */
     '<div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12.5px;">'
       +(d.approver?'<span class="tag" style="background:#EAF3DE;color:#27500A;"><span>施設長の確認：</span><span data-nolang="1">'+esc(d.approver)+'</span></span>'
         :((typeof isBoss!=='function'||isBoss())?'<button class="btn btn-sm" id="sfApprove">'+ic('check')+'施設長として確認した</button>':'<span class="muted">施設長の確認：まだ</span>'))+'</div>'+
+    recVoiceFuHTML(VO)+
     rfInputs('安全点検',d,recDate)+
     '<div class="muted" style="margin-top:12px;">直近7日：'+last7+'</div></div>';
   function save(){
@@ -32388,6 +32430,8 @@ function edSafety(){
   lockDisable($('#recBody'),d);
   /* 良／要対応のタップやサイン記入で画面を描き直すので、紙のカードを付け直す */
   attachRecPaperCard(d);
+  /* まだ点検していない日を開いたら、質問の枠を出す */
+  recVoiceWire(VO,!safetyHas(data[recDate]));
 }
 /* 午睡の部分。登園（出席）の画面の中に差し込んで使う。
    クラスは登園側で選んだものに合わせる（画面が1つなので、選ぶ場所も1つでよい）。 */
@@ -33121,7 +33165,14 @@ var AIV_QS={
     {id:'review',keys:['review'],q:'ねらいに対して、子どもたちの姿はどうでしたか？次にどうするかも教えてください。',skip:function(){return !recOn('npo:review');}},
     {id:'other',keys:['event','hoken','early','note'],q:'行事・保健（健診・消毒など）・早退・引き継ぎはありますか？なければ「なし」と答えてください。',
       ask:function(v){return !aiVoiceHas(v.event)&&!aiVoiceHas(v.hoken)&&!aiVoiceHas(v.early)&&!aiVoiceHas(v.note);}},
-    {id:'by',keys:['by'],q:'この日誌の記録者は誰ですか？'}]
+    {id:'by',keys:['by'],q:'この日誌の記録者は誰ですか？'}],
+  /* ★安全点検（2026-11-30 安田さんのご依頼）。項目は40ほどあるので1つずつは聞かない。
+     問題があった場所・項目を1回で聞き、言われた項目だけ「要対応」、ほかは「良」にする（「すべて「良」にする」と同じ。前から要対応の項目はそのまま）。
+     要対応の項目に内容が無ければ、内容と直したことを聞く。点検者はログインした職員が自動で入るので、入っていれば聞かない */
+  safety:[
+    {id:'result',keys:['result'],q:'点検して、問題があった場所や項目はありますか？なければ「すべて問題なし」と答えてください。'},
+    {id:'ngnote',keys:['ngNote'],q:'要対応の項目は、どんな異常でしたか？どう直したか（直す予定か）も教えてください。'},
+    {id:'by',keys:['by'],q:'点検したのは誰ですか？'}]
 };
 /* 散歩・プールで、帰ってからの記録まで聞くか：その日が来ている（今日か前の日）か、実際の時刻をもう話したとき */
 function aiVoiceLogRec(v){
@@ -33146,13 +33197,16 @@ var AIV_LABELS={
     events:'その日の出来事',note:'気づいたこと'},
   /* 名前は edNippo の欄と同じ（直すときは両方） */
   nippo:{klass:'クラス',aim:'本日のねらい',actual:'活動内容',books:'使った絵本や玩具',diary:'クラスの様子・エピソード',review:'評価・反省',
-    event:'行事',hoken:'保健',early:'早退',note:'引き継ぎ・特記事項',by:'記録者'}
+    event:'行事',hoken:'保健',early:'早退',note:'引き継ぎ・特記事項',by:'記録者'},
+  /* ngNote は「要対応の項目にすべて内容が書いてあるか」（画面で数える）。ngNoteText は SI につながらないときの答え */
+  safety:{result:'点検の結果',ng:'要対応の項目',ngNote:'異常の内容と直したこと',ngNoteText:'異常の内容と直したこと',memo:'メモ',by:'点検者'}
 };
 /* まだ入っていない欄（サーバの recvoice.js missingOf と同じ決まり。直すときは両方）
    けがなし → 部位と内容・処置は要らない／完了 → 次回対応は要らない */
 function aiVoiceMissing(kind,v){
   var has=function(k){return aiVoiceHas(v[k]);},need;
   /* 保育日誌：ねらい・活動内容・様子・評価・記録者（園が外した欄は数えない）。絵本・行事・保健・早退・引き継ぎは無い日もあるので数えない */
+  if(kind==='safety')return ['result','ngNote','by'].filter(function(k){return !has(k);});
   if(kind==='nippo'){
     need=['aim','actual','diary','review','by'].filter(function(k){return !((k==='aim'&&!recOn('npo:aim'))||(k==='review'&&!recOn('npo:review')));});
     return need.filter(function(k){return !has(k);});
@@ -33295,6 +33349,14 @@ function aiVoiceLocal(kind,q,a){
   if(kind==='sanpo'||kind==='pool')return aiVoiceLogLocal(kind,q,a);
   /* 保育日誌：「なし」は入れない。行事・保健などの答えは引き継ぎ・特記事項に入れる（手で分けてもらう） */
   if(kind==='nippo'&&q.id==='other'){if(!aiVoiceNone(t))f.note=a;return f;}
+  /* 安全点検：「問題なし」なら全部「良」。どの項目かは SI でないと当てられないので、ほかの答えはメモに入れて、項目は手で選んでもらう。
+     ★はじめは SI につながったときも、この「メモに入れる」が空の欄に重なり、答えの文がそのままメモに入っていた。
+     SI につながらなかったときだけ使うもの（noSI）として分ける */
+  if(kind==='safety'&&q.id==='result'){
+    if(aiVoiceNone(t)||/^(すべて|全部|ぜんぶ|特に|どこも)?(問題|異常)(は)?(なし|無し|ない|ありません|ありませんでした)(です|でした)?[。．]*$/.test(t.replace(/\s/g,''))||/^(大丈夫|OK|オッケー)/.test(t))f.result='すべて良';
+    else f.noSI={memo:a};
+    return f;}
+  if(kind==='safety'&&q.id==='ngnote'){f.noSI={ngNoteText:a};return f;}
   if(q.id==='when'){c=aiVoiceDate(t);s=aiVoiceTime(t);if(c)f.date=c;if(s)f.time=s;return f;}
   if(q.id==='who'||q.id==='person'){
     c=aiVoiceKidIn(t);if(c){f.child=childFullName(c);if(c.klass)f.klass=c.klass;}
@@ -33557,7 +33619,9 @@ function aiVoiceSubmit(){
   /* ★はじめは答えを手元にためるだけで、下の欄に入るのは最後の「下書きにする」のときだった（2026-11-30 安田さんのご指摘
      「時刻とかが入ったら下の枠に反映される？」）。答えるたびに下の欄へ入れる */
   AIV_UNK=[];
-  aiVoiceAsk(false,function(f){if(f)aiVoiceMerge(f);aiVoiceMerge(lf,true);aiVoiceSideAsk();aiVoiceLive();aiVoiceNext();aiVoiceUnkNote();});
+  /* noSI：SI につながらなかったときだけ入れる値（安全点検のメモなど） */
+  var lns=lf.noSI;delete lf.noSI;
+  aiVoiceAsk(false,function(f){if(f)aiVoiceMerge(f);else if(lns)aiVoiceMerge(lns,true);aiVoiceMerge(lf,true);aiVoiceSideAsk();aiVoiceLive();aiVoiceNext();aiVoiceUnkNote();});
 }
 /* 欄の値を SI に読み取らせる。final のときは、追加の質問と候補（再発防止策・保護者へのフォロー）も */
 function aiVoiceAsk(final,cb){
