@@ -7329,6 +7329,8 @@ function go(page){
   if(typeof setDirtyAsk==='function'&&!setDirtyAsk(page))return;
   /* 話して文案を作るの途中で別の画面へ移るときも、先に伝える（2026-11-30 安田さんのご依頼） */
   if(typeof cmpLeaveAsk==='function'&&!cmpLeaveAsk(page))return;
+  /* 毎日の記録で「話して記録する」の答えかけがあるときも（2026-11-30 安田さんのご依頼） */
+  if(typeof recVoiceGoAsk==='function'&&!recVoiceGoAsk())return;
   /* ★読み替え（enroll→billing）がパスワード確認より後にあったので、#enroll で開くとパスワードを聞かれずに契約の画面が開いていた。
      読み替えてから確かめる。見られない画面では、パスワードを聞いてから断る順番にならないよう、先に聞かない（2026-09-14） */
   if(page==='enroll')page='billing';
@@ -18309,15 +18311,24 @@ var EN_DICT={
   '実際に出発した時刻と、帰園した時刻を教えてください。':'What time did you actually leave and come back?',
   'その日の出来事はありましたか？転んだ・行き先を変えたなど。なければ「なし」と答えてください。':'Did anything happen that day (a fall, a change of destination, etc.)? If not, say "none".',
   '気づいたことや、次に気をつけることはありますか？なければ「なし」と答えてください。':'Anything you noticed, or anything to watch next time? If not, say "none".',
-  '場所と、ねらい・活動の内容を教えてください。':'Where is it, and what are the aim and activities?','はじめる予定と、おわる予定の時刻を教えてください。':'What time do you plan to start and finish?',
+  '場所と、ねらい・活動の内容を教えてください。':'Where is it, and what are the aim and activities?','開始時刻と終了時刻の予定を教えてください。':'What are the planned start and end times?',
   '指導する職員と、監視に専念する職員、職員の配置を教えてください。':'Who will lead, who will only keep watch, and where will each stand?',
   'やめる目安は何ですか？気温と水温・雷・体調など。':'When will you stop? (air and water temperature, thunder, health, etc.)',
   '水温・水深と、残留塩素（入る前と終わったあと）を教えてください。':'What were the water temperature, depth, and residual chlorine (before and after)?',
-  '実際にはじめた時刻と、おわった時刻を教えてください。':'What time did you actually start and finish?',
+  '実際の開始時刻と終了時刻を教えてください。':'What were the actual start and end times?','開始時刻（予定）':'Start time (planned)','終了時刻（予定）':'End time (planned)','開始時刻':'Start time','終了時刻':'End time',
   'その日の出来事はありましたか？体調不良で入らなかった・見学したなど。なければ「なし」と答えてください。':'Did anything happen that day (stayed out because unwell, only watched, etc.)? If not, say "none".',
   '話すだけで、足りない項目を聞き返して文案を作ります。1つずつ手で入れる必要はありません。':'Just talk. It asks about anything missing and writes the draft. No need to fill each item by hand.',
   '話して文案を作るの途中です。移ると、話した内容は消えます。移りますか？':'You are in the middle of drafting by voice. Leaving will discard what you said. Leave anyway?',
   '保存していない内容があります。閉じると消えます。閉じますか？':'You have unsaved changes. Closing will discard them. Close anyway?',
+  /* 毎日の記録の「話して記録する」：保育日誌・業務日報（2026-11-30） */
+  '本日のねらいは何ですか？':'What is today\'s aim?',
+  'どんな活動をしましたか？カリキュラムの予定どおりなら「予定どおり」と答えてください。':'What activities did you do? If it went as the curriculum planned, say "as planned".',
+  'クラスの様子や、印象に残ったエピソードを教えてください。使った絵本やおもちゃがあれば、それも教えてください。':'How was the class? Tell me about any memorable moments, and any picture books or toys you used.',
+  'ねらいに対して、子どもたちの姿はどうでしたか？次にどうするかも教えてください。':'How did the children do against the aim? What will you do next?',
+  '行事・保健（健診・消毒など）・早退・引き継ぎはありますか？なければ「なし」と答えてください。':'Any events, health matters (check-ups, disinfection, etc.), early pick-ups or hand-over notes? If not, say "none".',
+  'この日誌の記録者は誰ですか？':'Who is writing this diary?','保健':'Health',
+  '話した内容を記録に入れました':'What you said has been put into the record','内容を確かめて、違うところは直してください。':'Check it and fix anything that is wrong.',
+  '答えかけの内容があります。移ると消えます。移りますか？':'You have an answer you have not sent yet. Leaving will discard it. Leave anyway?',
   '話して記録する':'Record by talking','質問に答えるだけで、記録の欄に入ります。1つずつ手で入れる必要はありません。':'Just answer the questions and the record fills itself in. No need to fill each field by hand.',
   '声で記録する':'Record by voice','{0}問 答えました・残り {1}問':'{0} answered · {1} left','質問を読み上げる':'Read questions aloud','話し終えたら次へ':'Move on when I stop talking',
   'いつ発生しましたか？日付と時刻を教えてください。':'When did it happen? Please tell me the date and time.',
@@ -31656,6 +31667,8 @@ function renderScanArchiveSettings(s){
 }
 function renderRecGroup(page,list,note){
   if(!recDate)recDate=todayISO();
+  /* 「話して記録する」の枠が別の日・別の記録のものなら閉じる（答えかけがあれば確かめる）。この描き方で開いた画面を「新しく開いた」とする */
+  recVoiceLeaveOk();RV_FRESH=true;
   if(!recMonth)recMonth=todayISO().slice(0,7);
   if(!recQuarter)recQuarter=curQuarter();
   /* 児童票（成長の記録）は毎月に変えたので、四半期（虐待防止チェックで使う）とは別に月を持つ */
@@ -31685,6 +31698,7 @@ function renderRecGroup(page,list,note){
      同じ画面へ寄せる。 */
   if(recType==='午睡チェック')recType='登園（出席）';
   ({'検食簿':edKenshoku,'登園（出席）':edTouen,'安全点検':edSafety,'午睡チェック':edTouen,'健康チェック':edHealth,'身体測定':edBody,'事故・ヒヤリハットの記録':edHiyari,'児童票（成長の記録）':edDev,'保育日誌・業務日報':edNippo,'保護者対応の記録':edKujo,'散歩・園外活動':function(){edLogList('散歩・園外活動');},'プール・水遊び':function(){edLogList('プール・水遊び');},'バス等運行簿':function(){edLogList('バス等運行簿');}})[recType]();
+  RV_FRESH=false;
   attachRecPaperCard();
   if(page==='records'&&document.getElementById('recImpModal'))recImportOpen();
   /* 期間まとめの口は #recBody の外に置く。編集画面を描き直しても消えないので、付け直しが要らない */
@@ -33089,13 +33103,25 @@ var AIV_QS={
     {id:'note',keys:['note'],q:'気づいたことや、次に気をつけることはありますか？なければ「なし」と答えてください。',ask:function(v){return aiVoiceLogRec(v)&&!aiVoiceHas(v.note);}}],
   pool:[
     {id:'aim',keys:['planAim','place'],q:'場所と、ねらい・活動の内容を教えてください。'},
-    {id:'plan',keys:['planStart','planEnd'],q:'はじめる予定と、おわる予定の時刻を教えてください。'},
+    {id:'plan',keys:['planStart','planEnd'],q:'開始時刻と終了時刻の予定を教えてください。'},
     {id:'staff',keys:['planLead','planWatch','planStaffN','planPosts'],q:'指導する職員と、監視に専念する職員、職員の配置を教えてください。'},
     {id:'stop',keys:['planStop'],q:'やめる目安は何ですか？気温と水温・雷・体調など。'},
     {id:'water',keys:['waterT','depth','cl1','cl2'],q:'水温・水深と、残留塩素（入る前と終わったあと）を教えてください。',ask:function(v){return aiVoiceLogRec(v)&&!aiVoiceHas(v.waterT);}},
-    {id:'actual',keys:['start','end'],q:'実際にはじめた時刻と、おわった時刻を教えてください。'},
+    {id:'actual',keys:['start','end'],q:'実際の開始時刻と終了時刻を教えてください。'},
     {id:'events',keys:['events'],q:'その日の出来事はありましたか？体調不良で入らなかった・見学したなど。なければ「なし」と答えてください。',ask:function(v){return aiVoiceLogRec(v)&&!aiVoiceHas(v.events);}},
-    {id:'note',keys:['note'],q:'気づいたことや、次に気をつけることはありますか？なければ「なし」と答えてください。',ask:function(v){return aiVoiceLogRec(v)&&!aiVoiceHas(v.note);}}]
+    {id:'note',keys:['note'],q:'気づいたことや、次に気をつけることはありますか？なければ「なし」と答えてください。',ask:function(v){return aiVoiceLogRec(v)&&!aiVoiceHas(v.note);}}],
+  /* ★保育日誌・業務日報にも（2026-11-30 安田さんのご依頼「項目系は基本的に話して入れられるように、ヒヤリハットのような感じで」）。
+     天気・出欠・欠席した子・安全点検・給食は「この日の様子」に自動で入るので聞かない。
+     活動内容は、カリキュラムの予定どおりなら「予定どおり」と答えれば予定の文が入る（npoApply）。
+     園が設定で外した欄（本日のねらい・評価・反省・行事と保健）は聞かない（recOn） */
+  nippo:[
+    {id:'aim',keys:['aim'],q:'本日のねらいは何ですか？',skip:function(){return !recOn('npo:aim');}},
+    {id:'actual',keys:['actual'],q:'どんな活動をしましたか？カリキュラムの予定どおりなら「予定どおり」と答えてください。'},
+    {id:'diary',keys:['diary','books'],q:'クラスの様子や、印象に残ったエピソードを教えてください。使った絵本やおもちゃがあれば、それも教えてください。'},
+    {id:'review',keys:['review'],q:'ねらいに対して、子どもたちの姿はどうでしたか？次にどうするかも教えてください。',skip:function(){return !recOn('npo:review');}},
+    {id:'other',keys:['event','hoken','early','note'],q:'行事・保健（健診・消毒など）・早退・引き継ぎはありますか？なければ「なし」と答えてください。',
+      ask:function(v){return !aiVoiceHas(v.event)&&!aiVoiceHas(v.hoken)&&!aiVoiceHas(v.early)&&!aiVoiceHas(v.note);}},
+    {id:'by',keys:['by'],q:'この日誌の記録者は誰ですか？'}]
 };
 /* 散歩・プールで、帰ってからの記録まで聞くか：その日が来ている（今日か前の日）か、実際の時刻をもう話したとき */
 function aiVoiceLogRec(v){
@@ -33114,15 +33140,23 @@ var AIV_LABELS={
   sanpo:{place:'行き先・経路',aim:'ねらい',planGo:'出発の予定',planBack:'帰園の予定',planStaffN:'担当職員数',planPosts:'職員の配置',planLead:'引率する職員',
     planDanger:'危ない場所と気をつけること',planRain:'雨のときの代わり',weather:'天気',airT:'気温（℃）',hum:'湿度（％）',go:'出発',back:'帰園',lead:'引率した職員',
     events:'その日の出来事',note:'気づいたこと'},
-  pool:{place:'場所',planAim:'ねらい・活動の内容',planStart:'はじめる予定',planEnd:'おわる予定',planStaffN:'担当職員数',planPosts:'職員の配置',planLead:'指導する職員',
+  pool:{place:'場所',planAim:'ねらい・活動の内容',planStart:'開始時刻（予定）',planEnd:'終了時刻（予定）',planStaffN:'担当職員数',planPosts:'職員の配置',planLead:'指導する職員',
     planWatch:'監視に専念する職員',planStop:'やめる目安',weather:'天気',airT:'気温（℃）',hum:'湿度（％）',waterT:'水温（℃）',depth:'水深（cm）',
-    cl1:'残留塩素 入る前（mg/L）',cl2:'残留塩素 終わったあと（mg/L）',start:'はじめ',end:'おわり',lead:'指導した職員',watch:'監視に専念した職員',
-    events:'その日の出来事',note:'気づいたこと'}
+    cl1:'残留塩素 入る前（mg/L）',cl2:'残留塩素 終わったあと（mg/L）',start:'開始時刻',end:'終了時刻',lead:'指導した職員',watch:'監視に専念した職員',
+    events:'その日の出来事',note:'気づいたこと'},
+  /* 名前は edNippo の欄と同じ（直すときは両方） */
+  nippo:{klass:'クラス',aim:'本日のねらい',actual:'活動内容',books:'使った絵本や玩具',diary:'クラスの様子・エピソード',review:'評価・反省',
+    event:'行事',hoken:'保健',early:'早退',note:'引き継ぎ・特記事項',by:'記録者'}
 };
 /* まだ入っていない欄（サーバの recvoice.js missingOf と同じ決まり。直すときは両方）
    けがなし → 部位と内容・処置は要らない／完了 → 次回対応は要らない */
 function aiVoiceMissing(kind,v){
   var has=function(k){return aiVoiceHas(v[k]);},need;
+  /* 保育日誌：ねらい・活動内容・様子・評価・記録者（園が外した欄は数えない）。絵本・行事・保健・早退・引き継ぎは無い日もあるので数えない */
+  if(kind==='nippo'){
+    need=['aim','actual','diary','review','by'].filter(function(k){return !((k==='aim'&&!recOn('npo:aim'))||(k==='review'&&!recOn('npo:review')));});
+    return need.filter(function(k){return !has(k);});
+  }
   /* 散歩・プール：行く前の計画の欄。その日が来ていれば実際の時刻も（天気・人数・出来事・気づいたことは数えない） */
   if(kind==='sanpo'||kind==='pool'){
     need=kind==='sanpo'?['place','aim','planGo','planBack','planStaffN','planPosts','planLead','planDanger','planRain']
@@ -33259,6 +33293,8 @@ function aiVoiceLocal(kind,q,a){
   var f={},t=aiToHalf(a),c,s;
   if(q.force){f[q.keys[0]]=a;return f;}
   if(kind==='sanpo'||kind==='pool')return aiVoiceLogLocal(kind,q,a);
+  /* 保育日誌：「なし」は入れない。行事・保健などの答えは引き継ぎ・特記事項に入れる（手で分けてもらう） */
+  if(kind==='nippo'&&q.id==='other'){if(!aiVoiceNone(t))f.note=a;return f;}
   if(q.id==='when'){c=aiVoiceDate(t);s=aiVoiceTime(t);if(c)f.date=c;if(s)f.time=s;return f;}
   if(q.id==='who'||q.id==='person'){
     c=aiVoiceKidIn(t);if(c){f.child=childFullName(c);if(c.klass)f.klass=c.klass;}
@@ -33298,6 +33334,8 @@ function aiVoiceTimes(t){
   }
   return out;
 }
+/* 「なし」「特にない」だけの答えか */
+function aiVoiceNone(t){return /^(なし|無し|特になし|特にない|特にありません|ないです|ありません|ない|いません|いない)[。．\s]*$/.test(String(t||'').replace(/^\s+|\s+$/g,''));}
 /* 散歩・プールで SI につながらないとき。時刻・職員・人数・数（水温など）・出来事はここで読み、ほかは答えをその欄に入れる */
 function aiVoiceLogLocal(kind,q,a){
   var f={},t=aiToHalf(a),ts,s,n,none=/^(なし|無し|特になし|特にない|ないです|ありません|ない)[。．\s]*$/.test(t.replace(/^\s+|\s+$/g,''));
@@ -33505,7 +33543,9 @@ function aiVoiceSubmit(){
   if(AIV.rec){try{AIV.rec.abort();}catch(e){}AIV.rec=null;}
   if(q.sidePart){aiVoiceSnap(a);aiVoiceSideAnswer(q,a);return;}
   aiVoiceSnap(a);
-  AIV.turns.push({q:q.q,a:a});AIV.done[q.id]=1;AIV.last=[];
+  AIV.turns.push({q:q.q,a:a});AIV.last=[];
+  /* 何人分も続けて答える質問（身体測定）は、「おわり」と言うまで同じ質問を続ける */
+  if(!q.again||/^(おわり|終わり|以上|おしまい|これで全部|なし|いません)/.test(a.replace(/\s/g,'')))AIV.done[q.id]=1;
   /* 名前・クラスは手元で当てる（SI には呼び名しか送らないため）。SI の答えで埋まらなかった欄にだけ入れる */
   var lf=aiVoiceLocal(AIV.o.kind,q,a);
   if(q.force){
@@ -33527,9 +33567,12 @@ function aiVoiceAsk(final,cb){
   /* 散歩・プールの職員の欄は名前の並び（配列）なので、1人ずつ呼び名にする（つないだ文字のままだと置き換えから漏れる）。
      出来事（events）はすでに書いたものなので送らない（2026-11-30） */
   for(k in AIV_LABELS[kind]){if(!Object.prototype.hasOwnProperty.call(AIV_LABELS[kind],k)||!aiVoiceHas(v[k])||k==='events')continue;
+    /* 中身が組（身長と体重・要対応の項目など）の並びは送らない（答えの文から読み直す・2026-11-30） */
+    if(Array.isArray(v[k])&&v[k].some(function(x){return x&&typeof x==='object';}))continue;
     known[k]=Array.isArray(v[k])?v[k].map(function(x){return aiVoiceHide(x,M);}):aiVoiceHide(v[k],M);}
   AIV.busy=true;aiVoicePaint('SIが答えを欄に分けています…');
   API.call('POST','/ai/record-voice',{kind:kind,final:!!final,classes:CLASSES.slice(),known:known,record:(kind==='sanpo'||kind==='pool')?aiVoiceLogRec(v):undefined,
+    ctx:AIV.o.ctx?AIV.o.ctx():undefined,
     transcript:AIV.turns.map(function(t){return {q:t.q,a:aiVoiceHide(t.a,M)};})}).then(function(j){
     if(!AIV)return;
     AIV.busy=false;
@@ -33538,7 +33581,10 @@ function aiVoiceAsk(final,cb){
     for(x in src){if(!Object.prototype.hasOwnProperty.call(src,x))continue;
       if(x==='parts')f[x]=src[x];
       else if(x==='events')f[x]=(src[x]||[]).map(function(e){return {t:aiVoiceBack(e.t,M),child:e.child?aiVoiceBack(e.child,M):''};});
-      else if(Array.isArray(src[x]))f[x]=src[x].map(function(y){return aiVoiceBack(y,M);});
+      /* 組の並び（身長と体重・要対応の項目・食事）は、中の文字を1つずつ名前に戻す */
+      else if(Array.isArray(src[x]))f[x]=src[x].map(function(y){
+        if(y&&typeof y==='object'){var o2={},z;for(z in y){if(Object.prototype.hasOwnProperty.call(y,z))o2[z]=(typeof y[z]==='string')?aiVoiceBack(y[z],M):y[z];}return o2;}
+        return aiVoiceBack(y,M);});
       else f[x]=aiVoiceBack(src[x],M);}
     if(final&&j&&j.followups){
       AIV.fu={questions:(j.followups.questions||[]).map(function(y){return {q:aiVoiceBack(y.q,M),field:y.field};}),
@@ -33611,7 +33657,8 @@ function aiVoicePaint(msg){
   if((b=$('#aivBack')))b.onclick=aiVoiceUndo;
   if((b=$('#aivSkip')))b.onclick=function(){if(!AIV||!AIV.cur)return;if(AIV.rec){try{AIV.rec.abort();}catch(e){}AIV.rec=null;}aiVoiceSnap('');AIV.done[AIV.cur.id]=1;AIV.last=[];aiVoiceNext();};
   if((b=$('#aivEnd')))b.onclick=function(){if(AIV.rec){try{AIV.rec.abort();}catch(e){}AIV.rec=null;}aiVoiceFinish();};
-  if((b=$('#aivX')))b.onclick=function(){if(AIV.turns.length&&!confirm('答えを使わずにやめますか？'))return;aiVoiceStop();};
+  /* 毎日の記録の画面（保育日誌など）は、答えるたびに記録に入っているので、やめても答えは消えない。確かめずに閉じる */
+  if((b=$('#aivX')))b.onclick=function(){if(AIV.turns.length&&!AIV.o.saved&&!confirm('答えを使わずにやめますか？'))return;aiVoiceStop();};
   aiVoiceMicPaint();
 }
 /* 欄の名前を1つずつ囲む（英語の表示で、1つずつ訳せるように） */
@@ -33621,7 +33668,8 @@ function aiVoiceDraftHtml(kind,miss,d){
   if(!d)return '';
   var L=AIV_LABELS[kind];
   return '<div style="background:#FFF7E6;border:1px solid #F0C36D;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px;line-height:1.7;">'
-    +'<b>下書き（未保存）</b>　内容を確認して「保存する」を押してください。'
+    /* 毎日の記録の画面は、入れたそばから記録に残る（保存ボタンが無い）。「保存する」を押してと書かない */
+    +(d.saved?'<b>話した内容を記録に入れました</b><span>　内容を確かめて、違うところは直してください。</span>':'<b>下書き（未保存）</b>　内容を確認して「保存する」を押してください。')
     +(d.local?'<div style="color:#633806;">'+(d.err?'<span>'+esc(d.err)+'</span>':'<span>SIの設定がありません。</span> <span>答えは、その質問の欄にそのまま入れました。</span>')+'</div>':'')
     +(miss.length?'<div style="margin-top:4px;color:#A32D2D;"><span>足りない項目：</span>'+aiVoiceLabelsHtml(L,miss)+'</div>'
       +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;"><button type="button" class="btn btn-sm btn-primary" id="aivMore">'+ic('mic')+'追加で質問に答える</button><button type="button" class="btn btn-sm" id="aivHand">手で入れる</button></div>'
@@ -33659,8 +33707,69 @@ function aiVoiceWire(o){
 function aiVoiceStart(o,extra,opt){
   /* 始める前のようすを覚えておく（散歩・プールの出来事は、始める前にあったものに声のぶんを足す） */
   if(o.begin)o.begin();
-  aiVoiceOpen({kind:o.kind,owner:o.m,quiet:!!(opt&&opt.quiet),redraw:o.rerender,restore:o.restore||null,box:function(){return o.m.querySelector('[data-vbox]');},get:o.get,ignore:extra?null:o.ignore(),
-    extra:extra||null,only:extra?['fu']:null,live:extra?null:function(vals){o.get();o.apply(vals,false,null);o.rerender();},done:function(vals,info){o.apply(vals,!!extra,info);o.rerender();}});
+  aiVoiceOpen(aiVoiceOptsOf(o,extra,opt));
+}
+/* 開くときの中身。毎日の記録の画面は描き直すたびに o（VO）が作り直されるので、recVoiceBind が同じ形でつなぎ直す。
+   rec：毎日の記録の画面のどの日（月）のものか。saved：答えるたびに記録に入る画面。ctx：SI に渡す画面の手がかり（安全点検の項目など） */
+function aiVoiceOptsOf(o,extra,opt){
+  return {kind:o.kind,owner:o.m,quiet:!!(opt&&opt.quiet),redraw:o.rerender,restore:o.restore||null,box:function(){return o.m.querySelector('[data-vbox]');},get:o.get,ignore:extra?null:o.ignore(),
+    extra:extra||null,only:extra?['fu']:null,live:extra?null:function(vals){o.get();o.apply(vals,false,null);o.rerender();},done:function(vals,info){o.apply(vals,!!extra,info);o.rerender();},
+    rec:o.key!=null?{k:o.kind+'|'+o.key,type:recType,key:o.key,month:!!o.month}:null,saved:!!o.saved,ctx:o.ctx||null};
+}
+/* ══ 毎日の記録の画面で「話して記録する」（保育日誌・安全点検・検食簿・身体測定・2026-11-30 安田さんのご依頼）══
+   窓（モーダル）ではなく、日ごと（身体測定は月ごと）の画面に枠を出す。
+   ・その日（月）の記録がまだ無い画面を開いたときは、すぐ質問の枠を出す（マイクは「話す」を押してから）。記録がある日はボタンだけ
+   ・★この画面は、入れたそばから記録に残る（もともと保存ボタンが無い）。声の答えも、入るたびに残す（apply の中で save）。
+     なので「保存していない内容」は、答えかけて「次へ」を押していない文だけ。別の日・別の画面へ移るときは、それがあれば確かめる
+   ・画面は打つたびに丸ごと描き直されるので、開いている枠は描き直した画面につなぎ直す（recVoiceBind）
+   VO = {kind, key（日付か月）, month, m（#recBody）, can（直せる記録か）, get, apply, restore, rerender, firstMissEl, ctx} */
+var RV_FRESH=false,RV_AUTO={},RV_INFO={};
+function recVoiceInfo(VO){var k=VO.kind+'|'+VO.key;return RV_INFO[k]||(RV_INFO[k]={draft:null,fu:null});}
+function recVoiceOpen(VO){return !!(AIV&&AIV.o.rec&&AIV.o.rec.k===VO.kind+'|'+VO.key);}
+/* ボタン・質問の枠・下書きの帯 */
+function recVoiceHTML(VO){
+  if(!VO.can)return '';
+  var inf=recVoiceInfo(VO),miss=inf.draft?aiVoiceMissing(VO.kind,VO.get()):[];
+  return (recVoiceOpen(VO)?'':'<div style="display:flex;justify-content:flex-end;margin:0 0 10px;"><button type="button" class="btn btn-sm btn-primary lk-skip" id="rvVoice">'+ic('mic')+'話して記録する</button></div>')
+    +'<div data-vbox="1"></div>'+aiVoiceDraftHtml(VO.kind,miss,inf.draft);
+}
+function recVoiceFuHTML(VO){return VO.can?aiVoiceFuHtml(VO.kind,recVoiceInfo(VO).fu):'';}
+function recVoiceBind(VO){
+  if(!AIV)return;
+  var x=aiVoiceOptsOf(VO,AIV.o.extra,null);
+  ['owner','box','get','live','done','redraw','restore','ctx','rec'].forEach(function(k){AIV.o[k]=x[k];});
+}
+/* 画面を描いたあとに呼ぶ。empty：その日（月）の記録がまだ無い */
+function recVoiceWire(VO,empty){
+  var fresh=RV_FRESH,k=VO.kind+'|'+VO.key;RV_FRESH=false;
+  VO.saved=true;
+  if(!VO.ignore)VO.ignore=function(){return null;};
+  var inf=recVoiceInfo(VO);
+  VO.fu=function(){return inf.fu||(inf.fu={questions:[],suggestions:[]});};
+  /* 確定ずみで直せない日は、枠を出さない */
+  if(!VO.can){if(recVoiceOpen(VO)){AIV.o.redraw=null;aiVoiceStop();}return;}
+  var b=VO.m.querySelector('#rvVoice');
+  if(b)b.onclick=function(){aiVoiceStart(VO,null);VO.rerender();};
+  aiVoiceWire(VO);
+  if(recVoiceOpen(VO)){recVoiceBind(VO);aiVoicePaint();return;}
+  /* 新しい日（月）を開いたときだけ、すぐ枠を出す（一度出した日は、やめたあと描き直しても出し直さない） */
+  if(fresh&&empty&&!RV_AUTO[k]&&!AIV){RV_AUTO[k]=1;
+    setTimeout(function(){if(document.body.contains(VO.m)&&!AIV&&VO.m.querySelector('#rvVoice')){aiVoiceStart(VO,null,{quiet:true});VO.rerender();}},0);}
+}
+/* 別の日・別の記録へ移る前（renderRecGroup）。答えかけの文があれば確かめる。やめたら、もとの日に戻す */
+function recVoiceLeaveOk(){
+  if(!AIV||!AIV.o.rec)return;
+  var rc=AIV.o.rec,now=rc.month?recMonth:recDate;
+  if(rc.type===recType&&rc.key===now)return;
+  if(String(AIV.draft||'').replace(/\s/g,'')&&!confirm('答えかけの内容があります。移ると消えます。移りますか？')){
+    recType=rc.type;if(rc.month)recMonth=rc.key;else recDate=rc.key;return;}
+  AIV.o.redraw=null;aiVoiceStop();
+}
+/* 別の画面へ移る前（go）。答えかけの文があれば確かめる */
+function recVoiceGoAsk(){
+  if(!AIV||!AIV.o.rec)return true;
+  if(String(AIV.draft||'').replace(/\s/g,'')&&!confirm('答えかけの内容があります。移ると消えます。移りますか？'))return false;
+  AIV.o.redraw=null;aiVoiceStop();return true;
 }
 /* ══ 人体図の部位（2026-11-29）══
    声の答え「右ひざ」「左手の甲と額」から、人体図に印を付ける。名前はサーバの recvoice.js PARTS と同じ（直すときは両方）。
@@ -34891,7 +35000,8 @@ var LOG_DEFS={
     /* ★プールには場所の欄が無く、気象情報をどこで取るか決められなかった（2026-11-29）。空なら園の所在地 */
     {k:'place',l:'場所',t:'text',ph:'例：園庭のプール'},
     {k:'planAim',l:'ねらい・活動の内容',t:'text',ph:'例：水に顔をつける遊びを楽しむ'},
-    {k:'planStart',l:'はじめる予定',t:'time'},{k:'planEnd',l:'おわる予定',t:'time'},
+    /* 「はじめる予定」「おわる予定」「はじめ」「おわり」を 開始時刻・終了時刻 に（2026-11-30 安田さんのご依頼）。保存の名前（planStart など）は変えない */
+    {k:'planStart',l:'開始時刻（予定）',t:'time'},{k:'planEnd',l:'終了時刻（予定）',t:'time'},
     {k:'planStaffN',l:'担当職員数',t:'number',unit:'名'},{k:'planPosts',l:'職員の配置',t:'text',ph:'例：水の中2名・プールサイドで監視1名'},
     {k:'planLead',l:'指導する職員',t:'staffs'},{k:'planWatch',l:'監視に専念する職員',t:'staffs'},
     {k:'planStop',l:'やめる目安',t:'text',ph:'例：気温と水温の合計が50℃未満・雷・体調のすぐれない子は見学'},
@@ -34903,7 +35013,7 @@ var LOG_DEFS={
     {k:'cl1',l:'残留塩素 入る前（mg/L）',t:'number'},{k:'cl2',l:'残留塩素 終わったあと（mg/L）',t:'number'},
     /* ★プールの人数は手で入れる数1つだけで、散歩のように年齢別に出せなかった（2026-11-29 安田さんのご判断「出席簿から当日の登園人数と年齢別の内訳」）。
        合計は今までどおり kids に入る（前に書いた記録の数もそのまま読める） */
-    {k:'start',l:'はじめ',t:'time'},{k:'end',l:'おわり',t:'time'},{k:'kids',l:'子どもの人数（年齢別）',t:'ages',unit:'名'},
+    {k:'start',l:'開始時刻',t:'time'},{k:'end',l:'終了時刻',t:'time'},{k:'kids',l:'子どもの人数（年齢別）',t:'ages',unit:'名'},
     {k:'lead',l:'指導した職員',t:'staffs'},{k:'watch',l:'監視に専念した職員',t:'staffs'},
     {k:'check',l:'確かめたこと',t:'checks',opts:['プールと周りの清掃','設備の点検','子どもの体調','監視に専念する人を置いた']},
     {k:'events',l:'その日の出来事',t:'events'},
@@ -36189,10 +36299,38 @@ function edNippo(){
      欄は空にして、カリキュラムの文は薄い字（placeholder）で見せる。
      「カリキュラムから取り込む」を押して初めて中身が入る（跡も正しく残る）。 */
   var actualVal=d.actual||'';
+  /* 確定したあとに直したときは、どこを何から何に変えたかを残す（監査で見られる） */
+  var NPO_LABEL={actual:'活動内容',books:'使った絵本や玩具',diary:'クラスの様子・エピソード',absent:'欠席',early:'早退',note:'引き継ぎ・特記事項',by:'記録者',aim:'本日のねらい',review:'評価・反省',event:'行事',hoken:'保健'};
+  function save(){stampWho(d);data[recDate]=d;stSet(K,data);try{periodRefresh();}catch(e){}}
+  /* ── 話して記録する（2026-11-30 安田さんのご依頼）。決まりは recVoiceWire の頭 ── */
+  var NPO_KEYS=['klass','aim','actual','books','diary','review','event','hoken','early','note','by'];
+  function npoVals(){var o={};NPO_KEYS.forEach(function(k){o[k]=d[k]||'';});return o;}
+  /* 声の答えを欄に入れて残す。add=true は書き足し（SIからの提案の「採用する」） */
+  function npoApply(f,add,info){
+    var k,val;
+    for(k in f){
+      if(!Object.prototype.hasOwnProperty.call(f,k)||NPO_KEYS.indexOf(k)<0)continue;
+      val=f[k];if(val==null||val==='')continue;val=String(val);
+      if(k==='klass'){if(CLASSES.indexOf(val)>-1&&val!==d.klass){lockNote(d,'クラス',d.klass,val);d.klass=val;}continue;}
+      /* 記録者は職員の名前に合わせる（選ぶ欄なので、当たらない名前は入れない） */
+      if(k==='by'){var st=cmpStaffMatch(val);if(st&&st!==d.by){lockNote(d,'記録者',d.by,st);d.by=st;}continue;}
+      /* 「予定どおり」は、そのクラスのその日のカリキュラムの文にする（「この予定を活動内容に入れる」と同じ） */
+      if(k==='actual'&&/^(カリキュラムの)?予定(どおり|通り)(です|でした)?[。．]?$/.test(val.replace(/\s/g,'')))val=npoCurText(d.klass);
+      if(add&&info==null&&d[k])val=String(d[k]).replace(/\s+$/,'')+'\n'+val;
+      if(val!==d[k]){lockNote(d,NPO_LABEL[k]||k,d[k],val);d[k]=val;}
+    }
+    if(info){var inf=recVoiceInfo(VO);inf.draft={local:info.local,err:info.err,saved:true};if(info.fu)inf.fu=info.fu;}
+    save();
+  }
+  function npoCurText(k){var t=dkey?curDayText(k,recDate):'';return t||('【午前】'+wk.morning+'\n【午後】'+wk.afternoon);}
+  var VO={kind:'nippo',key:recDate,m:$('#recBody'),can:!isLocked(d)||lockCanEdit(d),get:npoVals,apply:npoApply,rerender:function(){edNippo();},
+    restore:function(f){NPO_KEYS.forEach(function(k){if(k!=='klass'||f.klass)d[k]=f[k]||'';});save();edNippo();},
+    firstMissEl:function(){var mi=aiVoiceMissing('nippo',npoVals())[0],map={aim:'npoAim',actual:'npoActual',diary:'npoDiary',review:'npoReview',by:'npoBy'};return mi?$('#'+map[mi]):null;}};
   $('#recBody').innerHTML='<div class="card">'+recHead('保育日誌・業務日報','<input type="date" id="npoDate" class="lk-skip" value="'+esc(recDate)+'" style="width:160px;">'
       +'<select id="npoKlass" class="lk-skip" style="width:110px;">'+CLASSES.map(function(k){return '<option'+(k===d.klass?' selected':'')+'>'+esc(k)+'</option>';}).join('')+'</select>'
       +'<button class="btn btn-sm" id="npoPrint">'+ic('printer')+'本日分を出力</button>')+
     lockBarHtml(d)+
+    recVoiceHTML(VO)+
     /* 記録から自動で入る欄（入力は増やさない。書き直すときは元の記録で直す） */
     '<details class="npoauto" open style="margin-bottom:12px;"><summary style="cursor:pointer;font-weight:700;font-size:13px;">この日の様子（登園シート・安全点検・検食簿・出勤簿から自動で入ります）</summary>'
       +'<div style="margin-top:8px;">'+nippoAutoHTML(recDate,d.klass,false)+'</div></details>'+
@@ -36228,9 +36366,9 @@ function edNippo(){
       +(function(){var ns=(DB.staff||[]).filter(function(x){return x&&x.name&&!x.leaveDate;}).map(function(x){return x.name;});if(d.by&&ns.indexOf(d.by)<0)ns.unshift(d.by);
         return ns.map(function(n){return '<option'+(n===d.by?' selected':'')+'>'+esc(n)+'</option>';}).join('');})()
       +'</select></div></div>'+
+    recVoiceFuHTML(VO)+
     rfInputs('保育日誌・業務日報',d,recDate)+
     '<div class="muted">'+(isLocked(d)?'この記録は保存済みです。':'')+'</div></div>';
-  function save(){stampWho(d);data[recDate]=d;stSet(K,data);try{periodRefresh();}catch(e){}}
   $('#npoDate').onchange=function(e){recDate=e.target.value;renderRecGroup(recPageOf(recType),recPageOf(recType)==='carerec'?recCareList():REC_DAILY);};
   if($('#npoKlass'))$('#npoKlass').onchange=function(e){
     /* クラスは記録の中身。確定したあとは、許可が出るまで変えない */
@@ -36240,8 +36378,6 @@ function edNippo(){
   var _nc=$('#npoCurr');if(_nc)_nc.onclick=function(){if(!lockCanEdit(d))return;
     if(d.actual&&d.actual!==currText&&!confirm('いま書いてある活動内容を、カリキュラムの予定に置き換えます。よろしいですか？'))return;
     lockNote(d,'活動内容',d.actual,currText);d.actual=currText;save();edNippo();};
-  /* 確定したあとに直したときは、どこを何から何に変えたかを残す（監査で見られる） */
-  var NPO_LABEL={actual:'活動内容',books:'使った絵本や玩具',diary:'クラスの様子・エピソード',absent:'欠席',early:'早退',note:'引き継ぎ・特記事項',by:'記録者',aim:'本日のねらい',review:'評価・反省',event:'行事',hoken:'保健'};
   [['npoActual','actual'],['npoBooks','books'],['npoDiary','diary']].concat($('#npoAbsent')?[['npoAbsent','absent']]:[]).concat([['npoEarly','early'],['npoNote','note'],['npoBy','by'],['npoAim','aim'],['npoReview','review'],['npoEvent','event'],['npoHoken','hoken']]).forEach(function(p){$('#'+p[0]).onchange=function(e){
     lockNote(d,NPO_LABEL[p[1]],d[p[1]],e.target.value);
     d[p[1]]=e.target.value;save();};});
@@ -36253,6 +36389,8 @@ function edNippo(){
   lockBarWire($('#recBody'),d,save,edNippo);
   lockDisable($('#recBody'),d);
   attachRecPaperCard(d);
+  /* まだ何も書いていない日を開いたら、質問の枠を出す */
+  recVoiceWire(VO,!data[recDate]||!nippoHas(data[recDate]));
 }
 /* ========== 日常チェックを期間でまとめて出力 ==========
    先生からの要望：「出力のところで期間を決めて、まとめて出したい」（打ち合わせ・シート16行）。
