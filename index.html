@@ -32922,6 +32922,9 @@ function hiyariModal(idx,log,K){
     /* けがなし → 「けがなし」と書き、種類が空ならヒヤリハット。けがあり → 種類に怪我 */
     if(r.injury==='なし'){if(!r.injuryText)r.injuryText='けがなし';if(!r.types.length)r.types.push('ヒヤリハット');}
     if(r.injury==='あり'&&r.types.indexOf('怪我')<0)r.types.push('怪我');
+    /* ★はじめは人体図の印が「下書きにする」のときだけ付いた（2026-11-30 安田さんのご指摘「けがの場所も言葉から入る？」）。
+       答えるたびに、けがの部位と内容の文から印を付ける（左右の分からない部位は下書きのときに知らせる） */
+    if(!info&&r.injury!=='なし'&&r.injuryText)hyPartsApply(r,hyPartsFromText(r.injuryText));
     if(info){
       var ps=(info.parts||[]).slice();
       if(r.injury!=='なし')hyPartsFromText(r.injuryText).forEach(function(p){if(!ps.some(function(x){return x.name===p.name&&(x.side===p.side||!p.side);}))ps.push(p);});
@@ -33232,8 +33235,8 @@ function aiVoiceOpen(o){
   if(AIV)aiVoiceStop();
   /* 声で文案を作る（CMPV）が開いていたら閉じる。マイクと読み上げは1つずつ */
   if(CMPV)cmpStop();
-  AIV={o:o,turns:[],vals:{},done:{},tts:aiVoiceCanSpeak(),auto:!!aiVoiceSR(),cur:null,rec:null,local:!memoOnline(),last:[],busy:false,parts:[],draft:'',fu:null,err:''};
-  try{var pf=JSON.parse(localStorage.getItem('edugrow_voicePref')||'null');if(pf){if(pf.tts===false)AIV.tts=false;if(pf.auto===false)AIV.auto=false;}}catch(e){}
+  /* ★読み上げと「自動で次へ」のチェックは外した（2026-11-30 安田さんのご判断「読み上げは要らない・次へは決まりで」）。読み上げはしない・話し終えて止めたら次へ進む */
+  AIV={o:o,turns:[],vals:{},done:{},tts:false,auto:!!aiVoiceSR(),hist:[],cur:null,rec:null,local:!memoOnline(),last:[],busy:false,parts:[],draft:'',fu:null,err:''};
   aiVoiceNext();
 }
 function aiVoiceNext(){
@@ -33317,6 +33320,22 @@ function aiVoiceMerge(f,onlyEmpty){
   }
 }
 /* 答えるたびに、いまの値を下の欄へ入れる（窓を描き直す。声の枠は aiVoiceNext が描き直す） */
+/* 一つ前に戻る（2026-11-30 安田さんのご依頼）。答える・とばす前のようすを取っておき、戻すと
+   その質問・そのときの答え・下の欄の値（答える前の値）に戻る */
+function aiVoiceCopy(o){var c={},k;for(k in o){if(Object.prototype.hasOwnProperty.call(o,k))c[k]=o[k];}return c;}
+function aiVoiceSnap(ans){
+  if(!AIV)return;
+  var form=null;try{form=AIV.o.get?AIV.o.get():null;}catch(e){}
+  AIV.hist.push({cur:AIV.cur,ans:ans||'',vals:aiVoiceCopy(AIV.vals),done:aiVoiceCopy(AIV.done),parts:AIV.parts.slice(),turns:AIV.turns.length,form:form});
+}
+function aiVoiceUndo(){
+  if(!AIV||AIV.busy||!AIV.hist.length)return;
+  if(AIV.rec){try{AIV.rec.abort();}catch(e){}AIV.rec=null;}
+  var h=AIV.hist.pop();
+  AIV.vals=h.vals;AIV.done=h.done;AIV.parts=h.parts;AIV.turns.length=h.turns;AIV.cur=h.cur;AIV.draft=h.ans;AIV.last=[];
+  if(h.form&&AIV.o.live){try{AIV.o.live(h.form);}catch(e){}}
+  aiVoicePaint('');
+}
 function aiVoiceLive(){if(AIV&&AIV.o.live){try{AIV.o.live(AIV.vals);}catch(e){}}}
 function aiVoiceSubmit(){
   if(!AIV||AIV.busy)return;
@@ -33324,6 +33343,7 @@ function aiVoiceSubmit(){
   var a=String(ta.value||'').replace(/^\s+|\s+$/g,'');
   if(!a){var s=$('#aivSt');if(s)s.textContent='答えが空です。話すか、文字で入れてください。「とばす」で次の質問へ進めます。';return;}
   if(AIV.rec){try{AIV.rec.abort();}catch(e){}AIV.rec=null;}
+  aiVoiceSnap(a);
   AIV.turns.push({q:q.q,a:a});AIV.done[q.id]=1;AIV.last=[];
   /* 名前・クラスは手元で当てる（SI には呼び名しか送らないため）。SI の答えで埋まらなかった欄にだけ入れる */
   var lf=aiVoiceLocal(AIV.o.kind,q,a);
@@ -33395,8 +33415,6 @@ function aiVoicePaint(msg){
       +'<b style="font-size:14px;">声で記録する</b>'
       +'<span class="muted" style="font-size:12px;">'+esc('残り '+left+'問')+'</span>'
       +'<span style="flex:1;"></span>'
-      +'<label style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;"><input type="checkbox" id="aivTts" class="lk-skip" style="width:auto;"'+(AIV.tts?' checked':'')+(aiVoiceCanSpeak()?'':' disabled')+'>読み上げ</label>'
-      +'<label style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;"><input type="checkbox" id="aivAuto" class="lk-skip" style="width:auto;"'+(AIV.auto?' checked':'')+(sr?'':' disabled')+'>自動で次へ</label>'
     +'</div>'
     +(q?'<div style="font-size:16px;font-weight:700;line-height:1.6;margin:2px 0 8px;">'+esc(q.q)+'</div>':'')
     +'<textarea id="aivA" class="lk-skip" rows="3" placeholder="文字でも入力できます"'+(AIV.busy?' disabled':'')+'>'+esc(AIV.draft||'')+'</textarea>'
@@ -33405,6 +33423,7 @@ function aiVoicePaint(msg){
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">'
       +(sr?'<button type="button" class="btn btn-primary lk-skip" id="aivMic"'+(AIV.busy?' disabled':'')+'>'+ic('mic')+'話す</button>':'')
       +'<button type="button" class="btn lk-skip'+(sr?'':' btn-primary')+'" id="aivNext"'+(AIV.busy?' disabled':'')+'>次へ</button>'
+      +(AIV.hist.length?'<button type="button" class="btn lk-skip" id="aivBack"'+(AIV.busy?' disabled':'')+'>戻る</button>':'')
       +'<button type="button" class="btn btn-ghost lk-skip" id="aivSkip"'+(AIV.busy?' disabled':'')+'>とばす</button>'
       +'<span style="flex:1;"></span>'
       +'<button type="button" class="btn lk-skip" id="aivEnd"'+(AIV.busy?' disabled':'')+'>下書きにする</button>'
@@ -33418,7 +33437,8 @@ function aiVoicePaint(msg){
   if((b=$('#aivAuto')))b.onchange=function(){AIV.auto=$('#aivAuto').checked;aiVoicePrefSave();};
   if((b=$('#aivMic')))b.onclick=aiVoiceListen;
   if((b=$('#aivNext')))b.onclick=aiVoiceSubmit;
-  if((b=$('#aivSkip')))b.onclick=function(){if(!AIV||!AIV.cur)return;if(AIV.rec){try{AIV.rec.abort();}catch(e){}AIV.rec=null;}AIV.done[AIV.cur.id]=1;AIV.last=[];aiVoiceNext();};
+  if((b=$('#aivBack')))b.onclick=aiVoiceUndo;
+  if((b=$('#aivSkip')))b.onclick=function(){if(!AIV||!AIV.cur)return;if(AIV.rec){try{AIV.rec.abort();}catch(e){}AIV.rec=null;}aiVoiceSnap('');AIV.done[AIV.cur.id]=1;AIV.last=[];aiVoiceNext();};
   if((b=$('#aivEnd')))b.onclick=function(){if(AIV.rec){try{AIV.rec.abort();}catch(e){}AIV.rec=null;}aiVoiceFinish();};
   if((b=$('#aivX')))b.onclick=function(){if(AIV.turns.length&&!confirm('答えを使わずにやめますか？'))return;aiVoiceStop();};
   aiVoiceMicPaint();
@@ -33626,7 +33646,7 @@ function cmpHideKnown(k,M){
 function cmpOpen(o){
   if(CMPV)cmpStop();
   if(AIV)aiVoiceStop();
-  CMPV={o:o,M:cmpMapNew(),turns:[],res:null,items:[],asked:[],qText:'',tts:aiVoiceCanSpeak(),rec:null,busy:false,err:'',draft:'',local:!memoOnline(),stage:'first',known:o.known||{},filled:false};
+  CMPV={o:o,M:cmpMapNew(),turns:[],res:null,items:[],asked:[],qText:'',tts:false,rec:null,busy:false,err:'',draft:'',local:!memoOnline(),stage:'first',known:o.known||{},filled:false};
   try{var pf=JSON.parse(localStorage.getItem('edugrow_voicePref')||'null');if(pf&&pf.tts===false)CMPV.tts=false;}catch(e){}
   if(o.res){cmpGot(o.res,true);return;}
   if(o.auto&&!CMPV.local){cmpAsk();return;}
@@ -33760,7 +33780,6 @@ function cmpPaint(msg){
       +'<b style="font-size:14px;">声で文案を作る</b>'
       +'<span class="muted" style="font-size:12px;">'+esc('声の入力 '+Math.min(n+(V.busy?0:1),CMP_MAX)+'/'+CMP_MAX+'回')+'</span>'
       +'<span style="flex:1;"></span>'
-      +'<label style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;"><input type="checkbox" id="cmvTts" class="lk-skip" style="width:auto;height:auto;"'+(V.tts?' checked':'')+(aiVoiceCanSpeak()?'':' disabled')+'>読み上げ</label>'
     +'</div>'
     +(V.stage==='first'
       ?'<div style="font-size:15px;font-weight:700;line-height:1.6;margin:2px 0 4px;">'+esc(f.t)+'</div><div class="muted" style="font-size:12px;margin-bottom:8px;">'+esc(f.ex)+'</div>'
