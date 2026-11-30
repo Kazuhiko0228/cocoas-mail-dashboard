@@ -18331,6 +18331,8 @@ var EN_DICT={
   '答えかけの内容があります。移ると消えます。移りますか？':'You have an answer you have not sent yet. Leaving will discard it. Leave anyway?',
   /* 検食簿（2026-11-30） */
   '今日の献立を教えてください。おやつなど、ほかに検食した食事があれば一緒にどうぞ。休園日や給食なしの日は、そう答えてください。':'What is on today\'s menu? Include snacks or other meals you tasted. If the school is closed or there is no school meal today, say so.','検食した時刻と、子どもが食べる（配膳の）時刻を教えてください。':'What time did you taste it, and what time will the children eat (serving time)?','味付け・固さ・分量・鮮度・色や盛り付けはどうでしたか？異物や異味異臭、加熱の問題はありましたか？問題なければ「すべて問題なし」と答えてください。':'How were the seasoning, texture, portion, freshness, colour and presentation? Any foreign objects, odd taste or smell, or cooking problems? If all was fine, say "no problems".','よくなかったところは、どう手直し・作り直しをしましたか？':'How did you fix or remake the parts that were not right?','提供した数と、食べ具合を教えてください。まだ分からなければ「とばす」を押してください。':'How many meals were served, and how well did the children eat? If you do not know yet, press "Skip".','保存食は採取しましたか？':'Did you keep a preserved food sample?','検食したのは誰ですか？':'Who did the tasting?','評価':'Rating','不適当だったときの対応':'Action when not right','検食者':'Taster',
+  /* 身体測定（2026-11-30） */
+  '測った子の名前と、身長・体重を続けて話してください。何人続けてもかまいません。例「高橋さん 98.5センチ 15.2キロ、渡辺くん 102センチ 16キロ」。終わったら「おわり」と答えてください。':'Say each child\'s name with their height and weight. You can do several children in a row, e.g. "Takahashi 98.5 cm 15.2 kg, Watanabe 102 cm 16 kg". When you are done, say "finished".','まだの子 {0}人':'{0} children left',
   /* 安全点検（2026-11-30） */
   '点検して、問題があった場所や項目はありますか？なければ「すべて問題なし」と答えてください。':'Did you find a problem anywhere in the check? If not, say "no problems".','要対応の項目は、どんな異常でしたか？どう直したか（直す予定か）も教えてください。':'What was wrong with the items that need action, and how did you fix them (or how will you)?','点検したのは誰ですか？':'Who did the check?','要対応の項目':'Items that need action','異常の内容と直したこと':'What was wrong and what was done',
   '話して記録する':'Record by talking','質問に答えるだけで、記録の欄に入ります。1つずつ手で入れる必要はありません。':'Just answer the questions and the record fills itself in. No need to fill each field by hand.',
@@ -32795,6 +32797,32 @@ function edBody(){
      保存する＝確定（誰が・いつを残す）／編集＝園長・管理者だけが押せ、その日のうち直せる（直したところは跡が残る）／直したらもう一度「保存する」 */
   var bmSaved=isLocked(d)?!lockCanEdit(d):!!d.locked;
   var bmBoss=(typeof isBoss!=='function'||isBoss());
+  /* ── 話して記録する（2026-11-30 安田さんのご依頼）。決まりは recVoiceWire の頭 ──
+     言われた子の身長・体重を表に入れる。表に出ている子（クラスで絞ったとき）でなくても、在園児なら入れる（その月の記録に残る） */
+  var bmBase=null;
+  function bmVals(){
+    var left=kids.filter(function(c){if(c.__gone)return false;var r=d.rows[c.id]||{};return !(r.h&&r.w);}).length;
+    return {rowsAll:left?'':'済',left:left,_raw:JSON.stringify(d.rows||{})};
+  }
+  function bmApply(f,add,info){
+    if(!bmBase)bmBase=JSON.parse(bmVals()._raw);
+    if(Array.isArray(f.rows)){
+      d.rows=JSON.parse(JSON.stringify(bmBase));
+      f.rows.forEach(function(x){
+        var c=kids.filter(function(k){return !k.__gone&&childFullName(k)===x.child;})[0]||enrolled().filter(function(k){return childFullName(k)===x.child;})[0];
+        if(!c)return;
+        var r=rowOf(c.id);
+        if(bmOkH(x.h))r.h=String(parseFloat(x.h));
+        if(bmOkW(x.w))r.w=String(parseFloat(x.w));
+      });
+    }
+    if(info){var inf=recVoiceInfo(VO);inf.draft={local:info.local,err:info.err,saved:true};}
+    save();
+  }
+  var VO={kind:'body',key:recMonth,month:true,m:$('#recBody'),can:bmCanEdit(d)&&!bmSaved,get:bmVals,apply:bmApply,rerender:function(){edBody();},
+    begin:function(){bmBase=JSON.parse(bmVals()._raw);},
+    restore:function(f){try{d.rows=JSON.parse(f._raw||'{}');}catch(e){}save();edBody();},
+    firstMissEl:function(){var b=$('#recBody'),x=null;b.querySelectorAll('[data-b]').forEach(function(i){if(!x&&!i.value)x=i;});return x;}};
   $('#recBody').innerHTML='<div class="card">'+recHead('身体測定（毎月）',''+monthPickHTML('bmMonth',recMonth)+'<select id="bmKlassSel" style="width:110px;">'+clOpts+'</select>'/* 確定ずみのときは、保存する／編集する を出さない。
        この画面には鍵が2つ（保存＝locked と 確定＝lock）あり、
        確定ずみで「編集する」を押すと、案内は「入れ終わったら保存を押せ」に変わるのに
@@ -32808,6 +32836,7 @@ function edBody(){
       :(isLocked(d)?'<div class="muted" style="margin-bottom:10px;">直し終わったら、もう一度「保存する」を押してください。</div>'
         :'<div class="muted" style="margin-bottom:10px;">身長と体重を入れたら「保存する」を押してください。保存後は「編集」で直すことができます（園長・管理者）。</div>'))+
     '<div class="muted" style="margin-bottom:10px;">「保護者へ結果を送付」を押すと、それぞれのご家庭の未来WA に届きます（ほかのお子さまの結果は見えません）。</div>'+
+    recVoiceHTML(VO)+
     /* ★「クラス」「カウプ指数」の見出しが1文字ずつ縦に割れていた。
        nwtbl で折り返しを止め、はばがたりないぶんは表ごと横に動かす。 */
     '<div class="scrollx hint"><table class="nwtbl"><thead><tr><th>園児</th><th>クラス</th><th>身長（cm）</th><th>体重（kg）</th><th>カウプ指数</th><th style="width:110px;">保護者へ送信</th>'+rfKidTh('身体測定',recMonth+'-31')+'</tr></thead><tbody>'+
@@ -32894,6 +32923,8 @@ function edBody(){
   lockBarWire($('#recBody'),d,save,edBody);
   lockDisable($('#recBody'),d);
   attachRecPaperCard(d);
+  /* その月にまだ誰も測っていなければ、質問の枠を出す */
+  recVoiceWire(VO,!Object.keys(d.rows||{}).some(function(id){var r=d.rows[id]||{};return r.h||r.w;}));
 }
 function bodyFigSVG(marks,side,editable){
   /* 部位の名前（右ひざ など）がある印は、押さえると名前が出る（2026-11-29） */
@@ -33231,7 +33262,12 @@ var AIV_QS={
     {id:'fix',keys:['fix'],q:'よくなかったところは、どう手直し・作り直しをしましたか？'},
     {id:'eat',keys:['count','eat'],q:'提供した数と、食べ具合を教えてください。まだ分からなければ「とばす」を押してください。',ask:function(v){return !v.none&&!aiVoiceHas(v.count)&&!aiVoiceHas(v.eat);}},
     {id:'hozon',keys:['hozon'],q:'保存食は採取しましたか？',ask:function(v){return !v.none&&v.hozon!=='した';}},
-    {id:'by',keys:['by'],q:'検食したのは誰ですか？'}]
+    {id:'by',keys:['by'],q:'検食したのは誰ですか？'}],
+  /* ★身体測定（2026-11-30 安田さんのご依頼）。表（園児×身長・体重）なので、1つの質問に何人分も続けて答えてもらう。
+     表の子が全員そろうか、「おわり」と答えるまで同じ質問を続ける（again）。名前は、名前・ふりがな・名字（〜さん・くん・ちゃん）・呼び名で当てる。
+     測った日・測った人の欄はこの画面に無いので聞かない（記録の月と、保存した人が残る） */
+  body:[
+    {id:'rows',keys:['rowsAll'],again:true,q:'測った子の名前と、身長・体重を続けて話してください。何人続けてもかまいません。例「高橋さん 98.5センチ 15.2キロ、渡辺くん 102センチ 16キロ」。終わったら「おわり」と答えてください。'}]
 };
 /* 散歩・プールで、帰ってからの記録まで聞くか：その日が来ている（今日か前の日）か、実際の時刻をもう話したとき */
 function aiVoiceLogRec(v){
@@ -33259,6 +33295,8 @@ var AIV_LABELS={
     event:'行事',hoken:'保健',early:'早退',note:'引き継ぎ・特記事項',by:'記録者'},
   /* ngNote は「要対応の項目にすべて内容が書いてあるか」（画面で数える）。ngNoteText は SI につながらないときの答え */
   /* menu〜rate・fix は「すべての食事に入っているか」（画面で数える）。meals は SI が返す食事ごとの値 */
+  /* rows は SI が返す子ごとの値、rowsAll は「表の子が全員そろったか」（画面で数える） */
+  body:{rows:'身長・体重',rowsAll:'身長・体重'},
   kenshoku:{none:'検食なしの理由',meals:'食事',menu:'献立名',time:'検食した時刻',serve:'喫食（配膳）の時刻',rate:'評価',fix:'不適当だったときの対応',
     count:'提供した数',eat:'食べ具合',hozon:'保存食',by:'検食者'},
   safety:{result:'点検の結果',ng:'要対応の項目',ngNote:'異常の内容と直したこと',ngNoteText:'異常の内容と直したこと',memo:'メモ',by:'点検者'}
@@ -33269,6 +33307,7 @@ function aiVoiceMissing(kind,v){
   var has=function(k){return aiVoiceHas(v[k]);},need;
   /* 保育日誌：ねらい・活動内容・様子・評価・記録者（園が外した欄は数えない）。絵本・行事・保健・早退・引き継ぎは無い日もあるので数えない */
   if(kind==='safety')return ['result','ngNote','by'].filter(function(k){return !has(k);});
+  if(kind==='body')return has('rowsAll')?[]:['rowsAll'];
   /* 検食簿：休園日・給食なしなら何も要らない。手直しは、よくなかった食事があるときだけ（v.bad） */
   if(kind==='kenshoku'){if(has('none'))return [];
     need=['menu','time','serve','rate'];if(v.bad)need.push('fix');need.push('by');
@@ -33314,7 +33353,7 @@ function aiVoiceSay(t,done){
 }
 /* 名前 → 呼び名。子ども（miraMap の 児A…）・職員（memoStaffMap の 職員1…）・保護者（保護者A…）。
    ★声を文字にすると名字と名前のあいだに空白が入らないので、空白なしの形でも置き換える */
-function aiVoiceMap(){
+function aiVoiceMap(kind){
   var km=miraMap(),sm=memoStaffMap(),to=[],back={},pn={},i=0;
   var add=function(n,code){n=String(n||'').replace(/^\s+|\s+$/g,'');if(n.replace(/\s/g,'').length<2)return;to.push([n,code]);var b=n.replace(/[\s　]+/g,'');if(b!==n)to.push([b,code]);};
   km.names.forEach(function(p){add(p[0],p[1]);});
@@ -33333,6 +33372,15 @@ function aiVoiceMap(){
     if(!c||c.kind==='lead'||n.replace(/\s/g,'').length<2||pn[n])return;
     var code='保護者'+miraCode(i++).replace('児','');pn[n]=code;add(n,code);back[code]=n;
   });
+  /* ★身体測定では、子どもを「高橋さん」と名字＋さんで呼ぶ。これまでは名字は くん・ちゃん・君 付きしか当てず、
+     「高橋さん」はサーバで伏せ字（○○さん）になり、どの子か分からなくなっていた（2026-11-30）。
+     身体測定のときだけ、在園児の中で1人だけの名字（漢字・ふりがな）を「さん」付きでも当てる（保護者を呼ぶ記録では当てない） */
+  if(kind==='body'){
+    var ks={},kc={};
+    Object.keys(km.byCode).forEach(function(code){var c=km.byCode[code],a=surOf(childFullName(c)),kk=surOf(c&&c.childKana);
+      [a,kk?kanaToHira(kk):'',kk?kanaToKata(kk):''].forEach(function(w){if(w&&w.length>=2){ks[w]=(ks[w]||0)+1;kc[w]=code;}});});
+    Object.keys(ks).forEach(function(w){if(ks[w]===1)to.push([w+'さん',kc[w]]);});
+  }
   to.sort(function(a,b){return b[0].length-a[0].length;});
   return {to:to,back:back};
 }
@@ -33425,6 +33473,7 @@ function aiVoiceLocal(kind,q,a){
   if(kind==='safety'&&q.id==='ngnote'){f.noSI={ngNoteText:a};return f;}
   /* 検食簿：SI につながらないときは、いちばん上の食事に入れる */
   if(kind==='kenshoku'){f.noSI=aiVoiceKsLocal(q,a,t);return f;}
+  if(kind==='body'){f.noSI={rows:aiVoiceBodyLocal(a)};return f;}
   if(q.id==='when'){c=aiVoiceDate(t);s=aiVoiceTime(t);if(c)f.date=c;if(s)f.time=s;return f;}
   if(q.id==='who'||q.id==='person'){
     c=aiVoiceKidIn(t);if(c){f.child=childFullName(c);if(c.klass)f.klass=c.klass;}
@@ -33464,6 +33513,22 @@ function aiVoiceTimes(t){
   }
   return out;
 }
+/* 身体測定で SI につながらないとき。子の名前を呼び名にしてから、呼び名ごとに区切り（次の子の名前まで）、その中の数を読む。
+   ★はじめは「、」で区切っていたので、「高橋さん 99、15」の体重が次の区切りに分かれて落ちていた。
+   単位（センチ・キロ）があればそれで、無ければ2つの数の大きいほうを身長にする。範囲の外の数は入れない */
+function aiVoiceBodyLocal(a){
+  var M=aiVoiceMap('body'),km=miraMap(),out=[],all=aiToHalf(aiVoiceHide(a,M)),re=/児[A-Z]{1,3}/g,mm,at=[];
+  while((mm=re.exec(all)))at.push(mm.index);
+  at.map(function(p,i){return all.slice(p,i+1<at.length?at[i+1]:all.length);}).forEach(function(t){
+    var code=(/^児[A-Z]{1,3}/.exec(t)||[''])[0],c=code?km.byCode[code]:null;if(!c)return;
+    var h=/(\d+(?:\.\d+)?)\s*(センチ|cm|㎝)/i.exec(t),w=/(\d+(?:\.\d+)?)\s*(キロ|kg|㎏)/i.exec(t),r={child:childFullName(c),h:h?h[1]:'',w:w?w[1]:''};
+    if(!h&&!w){var ns=(t.replace(code,'').match(/\d+(?:\.\d+)?/g)||[]).map(Number);if(ns.length>=2){r.h=String(Math.max(ns[0],ns[1]));r.w=String(Math.min(ns[0],ns[1]));}}
+    if(bmOkH(r.h)||bmOkW(r.w))out.push(r);});
+  return out;
+}
+/* 身体測定で受ける範囲（サーバの recvoice.js BODY_H・BODY_W と同じ。直すときは両方） */
+function bmOkH(v){var n=parseFloat(v);return !isNaN(n)&&n>=40&&n<=150;}
+function bmOkW(v){var n=parseFloat(v);return !isNaN(n)&&n>=1.5&&n<=50;}
 /* 検食簿で SI につながらないとき。休園日・給食なし／献立／時刻（2つ目は配膳）／「問題なし」ならよい側／数と食べ具合／保存食／検食者 */
 function aiVoiceKsLocal(q,a,t){
   var m={},ts;
@@ -33619,6 +33684,11 @@ function aiVoiceMerge(f,onlyEmpty){
     if(!Object.prototype.hasOwnProperty.call(f,k))continue;
     if(k==='parts'){(f.parts||[]).forEach(function(p){if(!AIV.parts.some(function(x){return x.name===p.name&&x.side===p.side;}))AIV.parts.push(p);});continue;}
     if(f[k]===''||f[k]==null)continue;
+    /* 身体測定（SI につながらないとき）：前の答えの子に足していく（同じ子は、あとの値） */
+    if(k==='rows'&&onlyEmpty&&Array.isArray(f.rows)){
+      var nm=f.rows.map(function(x){return x.child;});
+      AIV.vals.rows=(Array.isArray(AIV.vals.rows)?AIV.vals.rows:[]).filter(function(x){return nm.indexOf(x.child)<0;}).concat(f.rows);
+      if(f.rows.length&&AIV.last.indexOf(k)<0)AIV.last.push(k);continue;}
     /* 検食簿の食事（SI につながらないとき）：前の答えで入った1つ目の食事の空の欄に重ねる */
     if(k==='meals'&&onlyEmpty&&Array.isArray(AIV.vals.meals)&&AIV.vals.meals.length&&Array.isArray(f.meals)&&f.meals[0]){
       var m0=aiVoiceCopy(AIV.vals.meals[0]),z;for(z in f.meals[0]){if(Object.prototype.hasOwnProperty.call(f.meals[0],z)&&!aiVoiceHas(m0[z]))m0[z]=f.meals[0][z];}
@@ -33693,7 +33763,8 @@ function aiVoiceSubmit(){
   aiVoiceSnap(a);
   AIV.turns.push({q:q.q,a:a});AIV.last=[];
   /* 何人分も続けて答える質問（身体測定）は、「おわり」と言うまで同じ質問を続ける */
-  if(!q.again||/^(おわり|終わり|以上|おしまい|これで全部|なし|いません)/.test(a.replace(/\s/g,'')))AIV.done[q.id]=1;
+  /* 英語の表示では「finished」と答えるよう案内しているので、それも受ける */
+  if(!q.again||/^(おわり|終わり|以上|おしまい|これで全部|なし|いません|finished|done)/i.test(a.replace(/\s/g,'')))AIV.done[q.id]=1;
   /* 名前・クラスは手元で当てる（SI には呼び名しか送らないため）。SI の答えで埋まらなかった欄にだけ入れる */
   var lf=aiVoiceLocal(AIV.o.kind,q,a);
   if(q.force){
@@ -33713,7 +33784,7 @@ function aiVoiceSubmit(){
 function aiVoiceAsk(final,cb){
   if(!AIV)return;
   if(AIV.local||!memoOnline()){cb(null);return;}
-  var M=aiVoiceMap(),known={},v=aiVoiceVals(),k,kind=AIV.o.kind;
+  var kind=AIV.o.kind,M=aiVoiceMap(kind),known={},v=aiVoiceVals(),k;
   /* 散歩・プールの職員の欄は名前の並び（配列）なので、1人ずつ呼び名にする（つないだ文字のままだと置き換えから漏れる）。
      出来事（events）はすでに書いたものなので送らない（2026-11-30） */
   for(k in AIV_LABELS[kind]){if(!Object.prototype.hasOwnProperty.call(AIV_LABELS[kind],k)||!aiVoiceHas(v[k])||k==='events')continue;
@@ -33780,7 +33851,7 @@ function aiVoicePaint(msg){
   box.innerHTML='<div class="aiv-box" style="border:2px solid #378ADD;background:#F3F8FE;border-radius:10px;padding:12px 14px;margin-bottom:12px;">'
     +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;">'
       +'<b style="font-size:14px;">話して記録する</b>'
-      +'<span class="muted" style="font-size:12px;">'+esc('残り '+left+'問')+'</span>'
+      +'<span class="muted" style="font-size:12px;">'+esc((q&&q.again&&aiVoiceVals().left!=null)?'まだの子 '+aiVoiceVals().left+'人':'残り '+left+'問')+'</span>'
       +'<span style="flex:1;"></span>'
     +'</div>'
     /* 何のための枠かを1行で（2026-11-30 安田さんのご依頼） */
