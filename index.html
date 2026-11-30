@@ -18299,6 +18299,7 @@ var EN_DICT={
   'チラシの読み取りは、サーバにつながっているときに使えます。':'Reading a flyer works only when connected to the server.','チラシを読み取っています…（10〜40秒ほど）':'Reading the flyer… (about 10–40 seconds)','PDFが大きすぎます（9MBまで）。':'The PDF is too large (up to 9MB).',
   '本文を600字まで':'keep the body within 600 characters','〔要確認〕のところ':'the 〔要確認〕 parts',
   /* 声で記録する・ヒヤリハットと保護者対応の新しい欄（2026-11-29） */
+  '呼び名・あだ名':'Nickname','例：ここちゃん、こはちゃん':'e.g. Koko-chan',
   '話して記録する':'Record by talking','質問に答えるだけで、記録の欄に入ります。1つずつ手で入れる必要はありません。':'Just answer the questions and the record fills itself in. No need to fill each field by hand.',
   '声で記録する':'Record by voice','{0}問 答えました・残り {1}問':'{0} answered · {1} left','質問を読み上げる':'Read questions aloud','話し終えたら次へ':'Move on when I stop talking',
   'いつ発生しましたか？日付と時刻を教えてください。':'When did it happen? Please tell me the date and time.',
@@ -25387,7 +25388,7 @@ function contactModal(id,forceKind){
       +'<button type="button" class="btn btn-sm btn-ghost" id="f_photoDel">'+ic('trash')+'削除</button>'
       +'<span class="muted" style="font-size:11.5px;" id="f_photoMsg">正方形に自動で縮小して保存します</span></div></div>'+
     '<div class="grid" style="grid-template-columns:1fr 1fr;"><div class="field"><label>保護者名</label><input id="f_name" value="'+esc(c.name)+'"></div><div class="field"><label>保護者名のふりがな</label><input id="f_kana" value="'+esc((c.kana||''))+'" placeholder="例：たなか はなこ"></div></div>'+
-    '<div class="grid" style="grid-template-columns:1fr 1fr 1fr 1fr;"><div class="field"><label>お子様のお名前</label><input id="f_child" value="'+esc(c.child)+'" placeholder="例：結愛"></div><div class="field"><label>お子様のふりがな</label><input id="f_ckana" value="'+esc((c.childKana||''))+'" placeholder="例：たかはし こころ"></div><div class="field"><label>お子様の生年月日</label><input type="date" id="f_dobTop" value="'+esc((c.dob||''))+'"></div>'
+    '<div class="grid" style="grid-template-columns:1fr 1fr 1fr 1fr;"><div class="field"><label>お子様のお名前</label><input id="f_child" value="'+esc(c.child)+'" placeholder="例：結愛"></div><div class="field"><label>お子様のふりがな</label><input id="f_ckana" value="'+esc((c.childKana||''))+'" placeholder="例：たかはし こころ"></div><div class="field"><label>呼び名・あだ名</label><input id="f_nick" value="'+esc((c.nick||''))+'" placeholder="例：ここちゃん、こはちゃん"></div><div class="field"><label>お子様の生年月日</label><input type="date" id="f_dobTop" value="'+esc((c.dob||''))+'"></div>'
     /* ★「くん・ちゃん」を自動で付けるために要る（2026-08-27 のご指示）。
        置き場は増やしていない。生徒台帳と同じ studentProfiles.sex に入る。 */
     +'<div class="field"><label>性別</label><select id="f_sex">'
@@ -25527,6 +25528,8 @@ function contactModal(id,forceKind){
     /* ふりがなは、リードでも在園児でも同じ欄に入れる */
     if($('#f_kana'))nc.kana=$('#f_kana').value.trim();
     if($('#f_ckana'))nc.childKana=$('#f_ckana').value.trim();
+    /* 話して記録するとき、先生は本名ではなく呼び名で話すので、園児を当てるために持つ（2026-11-30 安田さんのご指摘） */
+    if($('#f_nick'))nc.nick=$('#f_nick').value.trim();
     /* ★性別は生徒台帳のもの。ここでは入口を増やすだけで、置き場は増やさない。
        保存は下（DB.contacts を書いたあと）で行う。id がここで決まるため。 */
     nc.email=$('#f_email').value.trim();nc.phone=$('#f_phone').value.trim();nc.note=$('#f_note').value.trim();
@@ -33120,8 +33123,17 @@ function aiVoiceHide(t,M){
     /* ★「保護者Aさん」の形で送ると、サーバの伏せ字（〜さん）で呼び名ごと消えるので、敬称ごと置き換える */
     ['ちゃん','くん','さん','様','先生',''].forEach(function(suf){s=s.split(p[0]+suf).join(p[1]);});
   });
+  /* ★名簿のどの子にも当たらない「〇〇ちゃん・〇〇くん」は、そのまま SI に届いていた。伏せて送り、
+     画面で「どの子か分かりませんでした」と知らせる（2026-11-30） */
+  s=s.replace(/([\u3041-\u3096]{1,5}|[\u30a1-\u30fc]{1,6}|[\u4e00-\u9fff\u3005]{1,3})(ちゃん|くん)/g,function(all,w,suf){
+    /* 名前の前についた助詞（で・と・が…）は名前に含めない */
+    var pre='';if(w.length>2&&/^[でとがはのにをもへ]/.test(w)&&/^[\u3041-\u3096]+$/.test(w)){pre=w.charAt(0);w=w.slice(1);}
+    if(/^(児|保護者|職員)/.test(w)||AIV_UNK_SKIP.indexOf(w+suf)>-1)return pre+w+suf;
+    if(AIV_UNK.indexOf(w+suf)<0)AIV_UNK.push(w+suf);
+    return pre+'○○'+suf;});
   return aiScrub(s);
 }
+var AIV_UNK=[],AIV_UNK_SKIP=['赤ちゃん','お姉ちゃん','お兄ちゃん','姉ちゃん','兄ちゃん','ねえちゃん','にいちゃん','おねえちゃん','おにいちゃん','おばあちゃん','おじいちゃん','ばあちゃん','じいちゃん','お母ちゃん','母ちゃん','父ちゃん','お父ちゃん','おばちゃん','おじちゃん','みんなちゃん'];
 function aiVoiceBack(t,M){
   var s=String(t==null?'':t);
   Object.keys(M.back).sort(function(a,b){return b.length-a.length;}).forEach(function(c){s=s.split(c).join(M.back[c]);});
@@ -33343,6 +33355,13 @@ function aiVoiceUndo(){
   if(h.form&&AIV.o.live){try{AIV.o.live(h.form);}catch(e){}}
   aiVoicePaint('');
 }
+/* 名簿のどの子にも当たらなかった呼び名を知らせる（児童の欄がまだ空のときだけ） */
+function aiVoiceUnkNote(){
+  if(!AIV||!AIV_UNK.length)return;
+  var v={};try{v=AIV.o.get?AIV.o.get():{};}catch(e){}
+  if(v&&v.child)return;
+  aiVoicePaint('「'+AIV_UNK.join('」「')+'」がどの子か分かりませんでした。下の「児童」で選ぶか、生徒情報の「呼び名・あだ名」に入れておくと次から当たります。');
+}
 function aiVoiceLive(){if(AIV&&AIV.o.live){try{AIV.o.live(AIV.vals);}catch(e){}}}
 function aiVoiceSubmit(){
   if(!AIV||AIV.busy)return;
@@ -33362,7 +33381,8 @@ function aiVoiceSubmit(){
   }
   /* ★はじめは答えを手元にためるだけで、下の欄に入るのは最後の「下書きにする」のときだった（2026-11-30 安田さんのご指摘
      「時刻とかが入ったら下の枠に反映される？」）。答えるたびに下の欄へ入れる */
-  aiVoiceAsk(false,function(f){if(f)aiVoiceMerge(f);aiVoiceMerge(lf,true);aiVoiceLive();aiVoiceNext();});
+  AIV_UNK=[];
+  aiVoiceAsk(false,function(f){if(f)aiVoiceMerge(f);aiVoiceMerge(lf,true);aiVoiceLive();aiVoiceNext();aiVoiceUnkNote();});
 }
 /* 欄の値を SI に読み取らせる。final のときは、追加の質問と候補（再発防止策・保護者へのフォロー）も */
 function aiVoiceAsk(final,cb){
@@ -48610,9 +48630,27 @@ function miraMap(){
   var ks=enrolled().slice().sort(function(a,b){var x=CLASSES.indexOf(a.klass),y=CLASSES.indexOf(b.klass);return x!==y?x-y:(+a.id>+b.id?1:-1);});
   ks.forEach(function(c){if(m.byId[String(c.id)])return;var code;do{code=miraCode(i++);}while(used[code]);used[code]=1;m.byId[String(c.id)]=code;m.byCode[code]=c;});
   Object.keys(m.byCode).forEach(function(code){var c=m.byCode[code];
-    [childFullName(c),childName(c)].forEach(function(n){n=String(n||'').replace(/^\s+|\s+$/g,'');if(n.length>=2)m.names.push([n,code]);});});
+    [childFullName(c),childName(c)].forEach(function(n){n=String(n||'').replace(/^\s+|\s+$/g,'');if(n.length>=2)m.names.push([n,code]);});
+    /* ★本名の漢字しか見ていなかったので、声で「こはるちゃん」（ひらがな）や「ここちゃん」（あだ名）と言うと、
+       どの子か当たらず、名前がそのまま SI に届いていた（2026-11-30 安田さんのご指摘）。
+       ふりがな（ひらがな・カタカナ）と、生徒情報の「呼び名・あだ名」でも当てる */
+    miraKidAliases(c).forEach(function(n){m.names.push([n,code]);});});
   m.names.sort(function(a,b){return b[0].length-a[0].length;});
   return m;
+}
+function kanaToKata(t){return String(t||'').replace(/[\u3041-\u3096]/g,function(ch){return String.fromCharCode(ch.charCodeAt(0)+0x60);});}
+function kanaToHira(t){return String(t||'').replace(/[\u30a1-\u30f6]/g,function(ch){return String.fromCharCode(ch.charCodeAt(0)-0x60);});}
+/* その子を声で呼ぶときの言い方：ふりがなの下の名前・姓名（ひらがなとカタカナ）と、呼び名・あだ名。
+   3文字に満たないもの（はる・ここ など）は、ふつうの言葉に当たらないよう「ちゃん・くん」付きだけにする */
+function miraKidAliases(c){
+  var out=[],seen={},add=function(w){w=String(w||'').replace(/[\s　]+/g,'').replace(/(ちゃん|くん|君|さん)$/,'');if(!w)return;
+    [w,kanaToKata(w),kanaToHira(w)].forEach(function(v){
+      var list=v.length>=3?[v]:(v.length>=1?[v+'ちゃん',v+'くん']:[]);
+      list.forEach(function(x){if(!seen[x]){seen[x]=1;out.push(x);}});});};
+  var k=String((c&&c.childKana)||'').replace(/^\s+|\s+$/g,''),parts=k.split(/[\s　]+/);
+  if(k){add(k);if(parts.length>1)add(parts[parts.length-1]);}
+  String((c&&c.nick)||'').split(/[、,，・\/\s　]+/).forEach(add);
+  return out;
 }
 /* 文の中の子どもの名前を、仮の呼び名にする（くん・ちゃん付きも） */
 function miraPseudo(t,m){
