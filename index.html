@@ -7327,6 +7327,8 @@ try{
 function go(page){
   /* 設定で書きかけのまま移ろうとしたら、先に伝える（2026-09-21 安田さんのご指示） */
   if(typeof setDirtyAsk==='function'&&!setDirtyAsk(page))return;
+  /* 話して文案を作るの途中で別の画面へ移るときも、先に伝える（2026-11-30 安田さんのご依頼） */
+  if(typeof cmpLeaveAsk==='function'&&!cmpLeaveAsk(page))return;
   /* ★読み替え（enroll→billing）がパスワード確認より後にあったので、#enroll で開くとパスワードを聞かれずに契約の画面が開いていた。
      読み替えてから確かめる。見られない画面では、パスワードを聞いてから断る順番にならないよう、先に聞かない（2026-09-14） */
   if(page==='enroll')page='billing';
@@ -18262,7 +18264,7 @@ var EN_DICT={
   '例「運動会の写真を、写真販売のページで12月15日まで販売します」':'e.g. "Sports day photos are on sale on the photo page until 15 December."',
   'どんなイベントの参加募集かと、分かっていることを話してください。':'Say what event you are inviting families to, and anything you already know.',
   '例「クリスマスパーティーの参加募集を作って。12月20日の10時から、ホールで」':'e.g. "Make an invitation for the Christmas party. 20 December from 10:00, in the hall."','未登園の確認':'Not arrived yet','発熱の報告':'Fever report',
-  '発熱に伴うお迎え依頼':'Fever – pick-up request','そのほかの連絡':'Other message','話して文案を作る':'Draft by voice','声の入力 {0}/{1}回':'Voice input {0} of {1}',
+  '発熱に伴うお迎え依頼':'Fever – pick-up request','そのほかの連絡':'Other message','話して文案を作る':'Draft by voice','話した回数 {0}/{1}回':'Talks {0} of {1}',
   '足りない項目があります。番号の順に、まとめて答えてください。':'Some items are missing. Answer them all in one go, in number order.',
   '「未定」「なし」でもかまいません。例「1、少しだるそう。2、14時ごろ、お昼寝のあと」':'"Not decided" or "none" is fine. e.g. "1, a little tired. 2, about 14:00, after nap time."','ここに話した内容が入ります。文字で入れてもかまいません。':'What you say appears here. You can also type it.',
   'この端末では声で入れられません。文字で入れて「この内容で進む」を押してください。':'Voice input is not available on this device. Type it and press "Continue".','この内容で進む':'Continue','このまま文案にする':'Draft it as it is',
@@ -18279,9 +18281,9 @@ var EN_DICT={
   '未登園の確認・発熱の報告・お迎えの依頼など。下のメッセージ欄に手で書いてもかまいません。':'Not arrived yet, fever report, pick-up request, etc. You can also type in the message box below.','DMの下書き':'DMs made by voice',
   '未送信です。内容を確認して「確定する」を押してください。返信はこの画面に届きます。':'Not sent yet. Check and edit, then press "Confirm". Replies from parents arrive on this DM screen.','{0}家庭へ送る':'send to {0} families',
   'メッセージ欄に入れて手で直す':'Move to the message box to edit','〔要確認〕のところを直してから確定してください':'Fix the 〔要確認〕 (to check) parts before confirming',
-  'どのお子さんのご家庭へのDMか分かりませんでした。お子さんの名前を入れてもう一度お試しください。':'Could not tell which family this DM is for. Add the child\'s name and try again.','声・チラシから作る':'Create by voice or flyer',
+  'どのお子さんのご家庭へのDMか分かりませんでした。お子さんの名前を入れてもう一度お試しください。':'Could not tell which family this DM is for. Add the child\'s name and try again.','話して・チラシから作る':'Create by talking or from a flyer',
   '伝えたいことを話すと、足りない項目を番号つきで聞いてから文案を作ります。配信先も「2歳児クラスで今日登園した子、〇〇さんは除いて」のように話せます。':'Say what you want to announce. Missing items are listed by number, then a draft is made. You can also say recipients, e.g. "the 2-year-old class children who came today, except ○○".',
-  '声から作成':'Create by voice','新しいイベントの参加募集':'New event invitation','話して作成':'From voice','チラシから作成':'From a flyer',
+  '新しいイベントの参加募集':'New event invitation','話して作成':'From voice','チラシから作成':'From a flyer',
   '下の「全体配信・お知らせを編集」に文案を入れました（未送信）。':'The voice draft has been put into the editor below. It has not been sent yet.','送りました。':'Sent.',
   'SIの設定がありません。話した内容を、そのまま本文に入れました。':'SI is not set up. What you said was put into the body as it is.','（本文の〔要確認〕のところを直してください）':'(fix the 〔要確認〕 parts in the body)','参加対象：':'Who can join: ',
   '配信先（話して指定）：':'Recipients (by voice): ','全保護者':'All parents','今日登園した子':'Children who came today','を除く':'excluded',
@@ -18300,6 +18302,22 @@ var EN_DICT={
   '本文を600字まで':'keep the body within 600 characters','〔要確認〕のところ':'the 〔要確認〕 parts',
   /* 声で記録する・ヒヤリハットと保護者対応の新しい欄（2026-11-29） */
   '呼び名・あだ名':'Nickname','例：ここちゃん、こはちゃん':'e.g. Koko-chan',
+  /* 散歩・プールの「話して記録する」・話して文案を作るの説明と移るときの確かめ（2026-11-30） */
+  '行き先と経路を教えてください。':'Where are you going, and by which route?','この散歩のねらいは何ですか？':'What is the aim of this walk?',
+  '出発と帰園の予定時刻を教えてください。':'What time do you plan to leave and come back?','引率する職員と人数、職員の配置を教えてください。':'Which staff will go, how many, and where will each stand?',
+  '危ない場所と、そこで気をつけることを教えてください。':'Which places are risky, and what will you watch for there?','雨のときは、代わりに何をしますか？':'What will you do instead if it rains?',
+  '実際に出発した時刻と、帰園した時刻を教えてください。':'What time did you actually leave and come back?',
+  'その日の出来事はありましたか？転んだ・行き先を変えたなど。なければ「なし」と答えてください。':'Did anything happen that day (a fall, a change of destination, etc.)? If not, say "none".',
+  '気づいたことや、次に気をつけることはありますか？なければ「なし」と答えてください。':'Anything you noticed, or anything to watch next time? If not, say "none".',
+  '場所と、ねらい・活動の内容を教えてください。':'Where is it, and what are the aim and activities?','はじめる予定と、おわる予定の時刻を教えてください。':'What time do you plan to start and finish?',
+  '指導する職員と、監視に専念する職員、職員の配置を教えてください。':'Who will lead, who will only keep watch, and where will each stand?',
+  'やめる目安は何ですか？気温と水温・雷・体調など。':'When will you stop? (air and water temperature, thunder, health, etc.)',
+  '水温・水深と、残留塩素（入る前と終わったあと）を教えてください。':'What were the water temperature, depth, and residual chlorine (before and after)?',
+  '実際にはじめた時刻と、おわった時刻を教えてください。':'What time did you actually start and finish?',
+  'その日の出来事はありましたか？体調不良で入らなかった・見学したなど。なければ「なし」と答えてください。':'Did anything happen that day (stayed out because unwell, only watched, etc.)? If not, say "none".',
+  '話すだけで、足りない項目を聞き返して文案を作ります。1つずつ手で入れる必要はありません。':'Just talk. It asks about anything missing and writes the draft. No need to fill each item by hand.',
+  '話して文案を作るの途中です。移ると、話した内容は消えます。移りますか？':'You are in the middle of drafting by voice. Leaving will discard what you said. Leave anyway?',
+  '保存していない内容があります。閉じると消えます。閉じますか？':'You have unsaved changes. Closing will discard them. Close anyway?',
   '話して記録する':'Record by talking','質問に答えるだけで、記録の欄に入ります。1つずつ手で入れる必要はありません。':'Just answer the questions and the record fills itself in. No need to fill each field by hand.',
   '声で記録する':'Record by voice','{0}問 答えました・残り {1}問':'{0} answered · {1} left','質問を読み上げる':'Read questions aloud','話し終えたら次へ':'Move on when I stop talking',
   'いつ発生しましたか？日付と時刻を教えてください。':'When did it happen? Please tell me the date and time.',
@@ -33055,19 +33073,63 @@ var AIV_QS={
     {id:'shori',keys:['shori'],q:'園として、どのように対応・回答しましたか？約束したことがあれば教えてください。'},
     {id:'policy',keys:['policy'],q:'園としての方針や改善策は決まりましたか？まだなら「確認中」、無ければ「該当なし」と答えてください。'},
     {id:'next',keys:['status','nextWhat','nextWho','nextDue'],q:'次に対応することはありますか？内容・担当者・期限を教えてください。終わっていれば「完了」と答えてください。'},
-    {id:'staff',keys:['by','writer'],q:'対応した職員と、この記録を書いた人を教えてください。'}]
+    {id:'staff',keys:['by','writer'],q:'対応した職員と、この記録を書いた人を教えてください。'}],
+  /* ★散歩・園外活動とプール・水遊びにも（2026-11-30 安田さんのご依頼）。行く前の計画を聞き、その日が来ていれば（aiVoiceLogRec）帰ってからの記録も聞く。
+     天気・気温・湿度・子どもの人数は画面が自動で入れるので聞かない（話せば入る）。
+     ふだんの計画から作った記録は、入っている欄の質問を飛ばす。出来事・気づいたことは空のときだけ聞き、足りないには数えない（ask） */
+  sanpo:[
+    {id:'place',keys:['place'],q:'行き先と経路を教えてください。'},
+    {id:'aim',keys:['aim'],q:'この散歩のねらいは何ですか？'},
+    {id:'plan',keys:['planGo','planBack'],q:'出発と帰園の予定時刻を教えてください。'},
+    {id:'staff',keys:['planLead','planStaffN','planPosts'],q:'引率する職員と人数、職員の配置を教えてください。'},
+    {id:'danger',keys:['planDanger'],q:'危ない場所と、そこで気をつけることを教えてください。'},
+    {id:'rain',keys:['planRain'],q:'雨のときは、代わりに何をしますか？'},
+    {id:'actual',keys:['go','back'],q:'実際に出発した時刻と、帰園した時刻を教えてください。'},
+    {id:'events',keys:['events'],q:'その日の出来事はありましたか？転んだ・行き先を変えたなど。なければ「なし」と答えてください。',ask:function(v){return aiVoiceLogRec(v)&&!aiVoiceHas(v.events);}},
+    {id:'note',keys:['note'],q:'気づいたことや、次に気をつけることはありますか？なければ「なし」と答えてください。',ask:function(v){return aiVoiceLogRec(v)&&!aiVoiceHas(v.note);}}],
+  pool:[
+    {id:'aim',keys:['planAim','place'],q:'場所と、ねらい・活動の内容を教えてください。'},
+    {id:'plan',keys:['planStart','planEnd'],q:'はじめる予定と、おわる予定の時刻を教えてください。'},
+    {id:'staff',keys:['planLead','planWatch','planStaffN','planPosts'],q:'指導する職員と、監視に専念する職員、職員の配置を教えてください。'},
+    {id:'stop',keys:['planStop'],q:'やめる目安は何ですか？気温と水温・雷・体調など。'},
+    {id:'water',keys:['waterT','depth','cl1','cl2'],q:'水温・水深と、残留塩素（入る前と終わったあと）を教えてください。',ask:function(v){return aiVoiceLogRec(v)&&!aiVoiceHas(v.waterT);}},
+    {id:'actual',keys:['start','end'],q:'実際にはじめた時刻と、おわった時刻を教えてください。'},
+    {id:'events',keys:['events'],q:'その日の出来事はありましたか？体調不良で入らなかった・見学したなど。なければ「なし」と答えてください。',ask:function(v){return aiVoiceLogRec(v)&&!aiVoiceHas(v.events);}},
+    {id:'note',keys:['note'],q:'気づいたことや、次に気をつけることはありますか？なければ「なし」と答えてください。',ask:function(v){return aiVoiceLogRec(v)&&!aiVoiceHas(v.note);}}]
 };
+/* 散歩・プールで、帰ってからの記録まで聞くか：その日が来ている（今日か前の日）か、実際の時刻をもう話したとき */
+function aiVoiceLogRec(v){
+  v=v||{};
+  if(aiVoiceHas(v.go)||aiVoiceHas(v.back)||aiVoiceHas(v.start)||aiVoiceHas(v.end))return true;
+  return !!(v.date&&v.date<=todayISO());
+}
+function aiVoiceHas(x){return Array.isArray(x)?x.length>0:String(x==null?'':x).replace(/\s/g,'')!=='';}
 var AIV_LABELS={
   hiyari:{date:'発生日',time:'時刻',klass:'クラス',child:'園児',injury:'けがの有無',injuryText:'けがの部位と内容',content:'発生時の状況',
     treatment:'その場での対応・処置',parentContact:'保護者への連絡',future:'今後気をつけること',by:'報告者'},
   kujo:{date:'受付日',time:'受付の時刻',doDate:'対応日',doTime:'対応の時刻',way:'受付方法',wayOther:'受付方法（その他）',kind:'対応の種類',person:'保護者名',
     child:'対象の園児',klass:'クラス',content:'保護者から受けた内容',shori:'園が行った対応・回答',policy:'園としての方針・改善策',
-    nextWhat:'次回対応の内容',nextWho:'次回対応の担当者',nextDue:'次回対応の期限',status:'状況',by:'対応者',writer:'記録者'}
+    nextWhat:'次回対応の内容',nextWho:'次回対応の担当者',nextDue:'次回対応の期限',status:'状況',by:'対応者',writer:'記録者'},
+  /* 名前は LOG_DEFS の欄と同じ（直すときは両方） */
+  sanpo:{place:'行き先・経路',aim:'ねらい',planGo:'出発の予定',planBack:'帰園の予定',planStaffN:'担当職員数',planPosts:'職員の配置',planLead:'引率する職員',
+    planDanger:'危ない場所と気をつけること',planRain:'雨のときの代わり',weather:'天気',airT:'気温（℃）',hum:'湿度（％）',go:'出発',back:'帰園',lead:'引率した職員',
+    events:'その日の出来事',note:'気づいたこと'},
+  pool:{place:'場所',planAim:'ねらい・活動の内容',planStart:'はじめる予定',planEnd:'おわる予定',planStaffN:'担当職員数',planPosts:'職員の配置',planLead:'指導する職員',
+    planWatch:'監視に専念する職員',planStop:'やめる目安',weather:'天気',airT:'気温（℃）',hum:'湿度（％）',waterT:'水温（℃）',depth:'水深（cm）',
+    cl1:'残留塩素 入る前（mg/L）',cl2:'残留塩素 終わったあと（mg/L）',start:'はじめ',end:'おわり',lead:'指導した職員',watch:'監視に専念した職員',
+    events:'その日の出来事',note:'気づいたこと'}
 };
 /* まだ入っていない欄（サーバの recvoice.js missingOf と同じ決まり。直すときは両方）
    けがなし → 部位と内容・処置は要らない／完了 → 次回対応は要らない */
 function aiVoiceMissing(kind,v){
-  var has=function(k){return String(v[k]==null?'':v[k]).replace(/\s/g,'')!=='';},need;
+  var has=function(k){return aiVoiceHas(v[k]);},need;
+  /* 散歩・プール：行く前の計画の欄。その日が来ていれば実際の時刻も（天気・人数・出来事・気づいたことは数えない） */
+  if(kind==='sanpo'||kind==='pool'){
+    need=kind==='sanpo'?['place','aim','planGo','planBack','planStaffN','planPosts','planLead','planDanger','planRain']
+      :['planAim','planStart','planEnd','planStaffN','planPosts','planLead','planWatch','planStop'];
+    if(aiVoiceLogRec(v))need=need.concat(kind==='sanpo'?['go','back']:['start','end']);
+    return need.filter(function(k){return !has(k);});
+  }
   if(kind==='hiyari'){
     need=['date','time','child','injury'];
     if(v.injury==='あり')need.push('injuryText');
@@ -33196,6 +33258,7 @@ function aiVoiceParentIn(t){
 function aiVoiceLocal(kind,q,a){
   var f={},t=aiToHalf(a),c,s;
   if(q.force){f[q.keys[0]]=a;return f;}
+  if(kind==='sanpo'||kind==='pool')return aiVoiceLogLocal(kind,q,a);
   if(q.id==='when'){c=aiVoiceDate(t);s=aiVoiceTime(t);if(c)f.date=c;if(s)f.time=s;return f;}
   if(q.id==='who'||q.id==='person'){
     c=aiVoiceKidIn(t);if(c){f.child=childFullName(c);if(c.klass)f.klass=c.klass;}
@@ -33224,6 +33287,41 @@ function aiVoiceLocal(kind,q,a){
   f[q.keys[0]]=a;
   return f;
 }
+/* 答えの中の時刻を、出てきた順にすべて（「10時に出て11時半に戻る」→ 10:00・11:30） */
+function aiVoiceTimes(t){
+  var s=aiToHalf(String(t||'')).replace(/：/g,':'),re=/(午前|午後|朝|昼|夕方|夜)?\s*(\d{1,2})(?:時|:)(半|(\d{1,2})分?)?/g,m,out=[],h,mi,pm=false;
+  while((m=re.exec(s))){
+    h=+m[2];mi=m[3]==='半'?30:(m[4]?+m[4]:0);
+    if(m[1]==='午後'||m[1]==='夕方'||m[1]==='夜')pm=true;else if(m[1])pm=false;
+    if(pm&&h<12)h+=12;
+    if(h<=23&&mi<=59)out.push(pad(h)+':'+pad(mi));
+  }
+  return out;
+}
+/* 散歩・プールで SI につながらないとき。時刻・職員・人数・数（水温など）・出来事はここで読み、ほかは答えをその欄に入れる */
+function aiVoiceLogLocal(kind,q,a){
+  var f={},t=aiToHalf(a),ts,s,n,none=/^(なし|無し|特になし|特にない|ないです|ありません|ない)[。．\s]*$/.test(t.replace(/^\s+|\s+$/g,''));
+  if(q.id==='plan'||q.id==='actual'){ts=aiVoiceTimes(t);if(ts[0])f[q.keys[0]]=ts[0];if(ts[1])f[q.keys[1]]=ts[1];return f;}
+  if(q.id==='staff'){
+    s=aiVoiceStaffIn(t);if(s.length)f.planLead=s;
+    n=/(\d{1,2})\s*(人|名)/.exec(t);if(n)f.planStaffN=n[1];else if(s.length)f.planStaffN=String(s.length);
+    if(/配置|先頭|最後|後ろ|真ん中|監視|プールサイド|水の中/.test(t))f.planPosts=a;
+    return f;}
+  if(q.id==='water'){
+    var num=function(re){var x=re.exec(t);return x?x[1]:'';},cl=[],re=/塩素[^\d]*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:mg|ミリ)/g,x;
+    if((s=num(/水温[^\d]*(\d+(?:\.\d+)?)/)))f.waterT=s;
+    if((s=num(/水深[^\d]*(\d+(?:\.\d+)?)/)))f.depth=s;
+    while((x=re.exec(t))&&cl.length<2)cl.push(x[1]||x[2]);
+    if(cl[0])f.cl1=cl[0];if(cl[1])f.cl2=cl[1];
+    return f;}
+  if(q.id==='events'){
+    if(none)return f;
+    var c=aiVoiceKidIn(t);f.events=[{t:a,child:c?childFullName(c):''}];return f;}
+  if(q.id==='note'&&none)return f;
+  if(q.id==='aim'&&kind==='pool'){f.planAim=a;return f;}
+  f[q.keys[0]]=a;
+  return f;
+}
 /* いまの下書きの値（画面に入っている値＋声で入った値）。ignore の欄は、声で入るまで「まだ」と数える
    （新しい記録の発生日には今日が入っているが、聞かずに今日にしない） */
 function aiVoiceVals(){
@@ -33244,12 +33342,14 @@ function aiVoicePick(){
     if(q.force)return q;
     if(q.skip&&q.skip(v))continue;
     if(q.keys.some(function(k){return miss.indexOf(k)>-1;}))return q;
+    /* 足りないには数えないが、空なら聞く欄（散歩・プールの出来事・気づいたこと） */
+    if(q.ask&&q.ask(v))return q;
   }
   return null;
 }
 function aiVoiceLeft(){
   var v=aiVoiceVals(),miss=aiVoiceMissing(AIV.o.kind,v);
-  return aiVoiceQs().filter(function(q){return !AIV.done[q.id]&&(q.force||(!(q.skip&&q.skip(v))&&q.keys.some(function(k){return miss.indexOf(k)>-1;})));}).length;
+  return aiVoiceQs().filter(function(q){return !AIV.done[q.id]&&(q.force||(!(q.skip&&q.skip(v))&&(q.keys.some(function(k){return miss.indexOf(k)>-1;})||(q.ask&&q.ask(v)))));}).length;
 }
 /* o = {kind, owner（窓）, box（質問を出す場所を返す関数）, get（いまの値を返す関数）, done（終わったときに呼ぶ）, ignore, only, extra} */
 function aiVoiceOpen(o){
@@ -33337,7 +33437,9 @@ function aiVoiceMerge(f,onlyEmpty){
     if(!Object.prototype.hasOwnProperty.call(f,k))continue;
     if(k==='parts'){(f.parts||[]).forEach(function(p){if(!AIV.parts.some(function(x){return x.name===p.name&&x.side===p.side;}))AIV.parts.push(p);});continue;}
     if(f[k]===''||f[k]==null)continue;
-    if(onlyEmpty&&String(v[k]==null?'':v[k])!=='')continue;
+    /* 空の並び（職員・出来事）は「入った」にしない。ふだんの計画から入っていた職員を空で上書きしないため */
+    if(Array.isArray(f[k])&&!f[k].length)continue;
+    if(onlyEmpty&&aiVoiceHas(v[k]))continue;
     if(AIV.vals[k]!==f[k]&&AIV.last.indexOf(k)<0)AIV.last.push(k);
     AIV.vals[k]=f[k];
   }
@@ -33356,7 +33458,9 @@ function aiVoiceUndo(){
   if(AIV.rec){try{AIV.rec.abort();}catch(e){}AIV.rec=null;}
   var h=AIV.hist.pop();
   AIV.vals=h.vals;AIV.done=h.done;AIV.parts=h.parts;AIV.sideQ=h.sideQ||[];AIV.turns.length=h.turns;AIV.cur=h.cur;AIV.draft=h.ans;AIV.last=[];
-  if(h.form&&AIV.o.live){try{AIV.o.live(h.form);}catch(e){}}
+  /* 散歩・プールは欄を丸ごと前の形に戻す（restore）。出来事は書き足していく欄なので、値を入れ直す形（live）では前の出来事が重なる */
+  if(h.form&&AIV.o.restore){try{AIV.o.restore(h.form);}catch(e){}}
+  else if(h.form&&AIV.o.live){try{AIV.o.live(h.form);}catch(e){}}
   aiVoicePaint('');
 }
 /* 名簿のどの子にも当たらなかった呼び名を知らせる（児童の欄がまだ空のときだけ） */
@@ -33420,14 +33524,22 @@ function aiVoiceAsk(final,cb){
   if(!AIV)return;
   if(AIV.local||!memoOnline()){cb(null);return;}
   var M=aiVoiceMap(),known={},v=aiVoiceVals(),k,kind=AIV.o.kind;
-  for(k in AIV_LABELS[kind]){if(Object.prototype.hasOwnProperty.call(AIV_LABELS[kind],k)&&v[k]!=null&&String(v[k])!=='')known[k]=aiVoiceHide(v[k],M);}
+  /* 散歩・プールの職員の欄は名前の並び（配列）なので、1人ずつ呼び名にする（つないだ文字のままだと置き換えから漏れる）。
+     出来事（events）はすでに書いたものなので送らない（2026-11-30） */
+  for(k in AIV_LABELS[kind]){if(!Object.prototype.hasOwnProperty.call(AIV_LABELS[kind],k)||!aiVoiceHas(v[k])||k==='events')continue;
+    known[k]=Array.isArray(v[k])?v[k].map(function(x){return aiVoiceHide(x,M);}):aiVoiceHide(v[k],M);}
   AIV.busy=true;aiVoicePaint('SIが答えを欄に分けています…');
-  API.call('POST','/ai/record-voice',{kind:kind,final:!!final,classes:CLASSES.slice(),known:known,
+  API.call('POST','/ai/record-voice',{kind:kind,final:!!final,classes:CLASSES.slice(),known:known,record:(kind==='sanpo'||kind==='pool')?aiVoiceLogRec(v):undefined,
     transcript:AIV.turns.map(function(t){return {q:t.q,a:aiVoiceHide(t.a,M)};})}).then(function(j){
     if(!AIV)return;
     AIV.busy=false;
     var f={},src=(j&&j.fields)||{},x;
-    for(x in src){if(Object.prototype.hasOwnProperty.call(src,x))f[x]=(x==='parts')?src[x]:aiVoiceBack(src[x],M);}
+    /* 呼び名を名前に戻す。職員の並び・出来事（文と子ども）は1つずつ */
+    for(x in src){if(!Object.prototype.hasOwnProperty.call(src,x))continue;
+      if(x==='parts')f[x]=src[x];
+      else if(x==='events')f[x]=(src[x]||[]).map(function(e){return {t:aiVoiceBack(e.t,M),child:e.child?aiVoiceBack(e.child,M):''};});
+      else if(Array.isArray(src[x]))f[x]=src[x].map(function(y){return aiVoiceBack(y,M);});
+      else f[x]=aiVoiceBack(src[x],M);}
     if(final&&j&&j.followups){
       AIV.fu={questions:(j.followups.questions||[]).map(function(y){return {q:aiVoiceBack(y.q,M),field:y.field};}),
         suggestions:(j.followups.suggestions||[]).map(function(y){return {field:y.field,text:aiVoiceBack(y.text,M)};})};
@@ -33464,8 +33576,7 @@ function aiVoiceStop(){
 }
 /* 窓を閉じたら、聞いている途中でも止める */
 function aiVoiceDrop(owner){if(AIV&&AIV.o.owner===owner)aiVoiceStop();}
-/* ★読み上げ・自動で次への好みは端末ごと。cocoas_ を付けると園の記録の同期・書き出しに混ざるので付けない */
-function aiVoicePrefSave(){try{localStorage.setItem('edugrow_voicePref',JSON.stringify({tts:AIV.tts,auto:AIV.auto}));}catch(e){}}
+/* ★読み上げ・自動で次へのチェックの欄は 2026-11-30 に外した。好みを残す aiVoicePrefSave と欄の配線も、使う所が無いので外した */
 function aiVoicePaint(msg){
   if(!AIV)return;
   var box=AIV.o.box();if(!box)return;
@@ -33495,8 +33606,6 @@ function aiVoicePaint(msg){
   var ta=$('#aivA');
   if(ta)ta.oninput=function(){if(AIV)AIV.draft=ta.value;};
   var b;
-  if((b=$('#aivTts')))b.onchange=function(){AIV.tts=b.checked;aiVoicePrefSave();if(!b.checked){try{window.speechSynthesis.cancel();}catch(e){}}};
-  if((b=$('#aivAuto')))b.onchange=function(){AIV.auto=$('#aivAuto').checked;aiVoicePrefSave();};
   if((b=$('#aivMic')))b.onclick=aiVoiceListen;
   if((b=$('#aivNext')))b.onclick=aiVoiceSubmit;
   if((b=$('#aivBack')))b.onclick=aiVoiceUndo;
@@ -33548,7 +33657,9 @@ function aiVoiceWire(o){
 }
 /* 声の質問を始める（「声で記録する」・「追加で質問に答える」・提案の「この質問に答える」） */
 function aiVoiceStart(o,extra,opt){
-  aiVoiceOpen({kind:o.kind,owner:o.m,quiet:!!(opt&&opt.quiet),redraw:o.rerender,box:function(){return o.m.querySelector('[data-vbox]');},get:o.get,ignore:extra?null:o.ignore(),
+  /* 始める前のようすを覚えておく（散歩・プールの出来事は、始める前にあったものに声のぶんを足す） */
+  if(o.begin)o.begin();
+  aiVoiceOpen({kind:o.kind,owner:o.m,quiet:!!(opt&&opt.quiet),redraw:o.rerender,restore:o.restore||null,box:function(){return o.m.querySelector('[data-vbox]');},get:o.get,ignore:extra?null:o.ignore(),
     extra:extra||null,only:extra?['fu']:null,live:extra?null:function(vals){o.get();o.apply(vals,false,null);o.rerender();},done:function(vals,info){o.apply(vals,!!extra,info);o.rerender();}});
 }
 /* ══ 人体図の部位（2026-11-29）══
@@ -33708,8 +33819,8 @@ function cmpHideKnown(k,M){
 function cmpOpen(o){
   if(CMPV)cmpStop();
   if(AIV)aiVoiceStop();
-  CMPV={o:o,M:cmpMapNew(),turns:[],res:null,items:[],asked:[],qText:'',tts:false,rec:null,busy:false,err:'',draft:'',local:!memoOnline(),stage:'first',known:o.known||{},filled:false};
-  try{var pf=JSON.parse(localStorage.getItem('edugrow_voicePref')||'null');if(pf&&pf.tts===false)CMPV.tts=false;}catch(e){}
+  /* ★読み上げはしない（2026-11-30 安田さんのご判断）。前は端末の好み（edugrow_voicePref）を読み直していたが、入り切りの欄はもう無いので読まない */
+  CMPV={o:o,M:cmpMapNew(),turns:[],res:null,items:[],asked:[],qText:'',tts:false,rec:null,busy:false,err:'',draft:'',local:!memoOnline(),stage:'first',known:o.known||{},filled:false,hist:[]};
   if(o.res){cmpGot(o.res,true);return;}
   if(o.auto&&!CMPV.local){cmpAsk();return;}
   cmpPaint('');
@@ -33722,11 +33833,38 @@ function cmpStop(){
   var b=CMPV.o.box();CMPV=null;
   if(b)b.innerHTML='';
 }
+/* ★話して文案を作るの途中（話した答え・入れかけの文がある）で別の画面へ移ると、枠ごと黙って消えていた（2026-11-30 安田さんのご依頼）。
+   移る前に確かめ、移るなら止める。同じ画面の描き直しでは聞かない。
+   できあがった下書き（FEED.voice・DM_V・BVOICE）は画面を移っても残るので、ここでは聞かない */
+function cmpLeaveAsk(page){
+  var V=CMPV;if(!V)return true;
+  var box=null;try{box=V.o.box();}catch(e){box=null;}
+  if(!box)return true;
+  var sec=box.closest?box.closest('section[data-page]'):null;
+  if(sec&&sec.getAttribute('data-page')===page)return true;
+  if(!V.turns.length&&!String(V.draft||'').replace(/\s/g,''))return true;
+  if(!confirm('話して文案を作るの途中です。移ると、話した内容は消えます。移りますか？'))return false;
+  cmpStop();
+  return true;
+}
 function cmpListen(){
   if(!CMPV)return;
   if(CMPV.rec){try{CMPV.rec.stop();}catch(e){}return;}
   CMPV.rec=aiVoiceRecStart({ta:'cmvA',st:'cmvSt',keep:true,onText:function(v){if(CMPV)CMPV.draft=v;},onEnd:function(){if(!CMPV)return;CMPV.rec=null;cmpMicPaint();}});
   cmpMicPaint();
+}
+/* 一つ前に戻る（2026-11-30 安田さんのご依頼・話して記録するの「戻る」と同じ）。答える前のようす（そのときの質問・答えた文・
+   分かっていた値）を取っておき、戻すとその質問とそのとき答えた文に戻る。戻した答えは声の回数に数えない */
+function cmpSnap(ans){
+  var V=CMPV;if(!V)return;
+  V.hist.push({stage:V.stage,items:V.items.slice(),asked:V.asked.slice(),qText:V.qText,res:V.res,turns:V.turns.length,ans:ans||'',known:JSON.parse(JSON.stringify(V.known||{}))});
+}
+function cmpUndo(){
+  var V=CMPV;if(!V||V.busy||!V.hist.length)return;
+  if(V.rec){try{V.rec.abort();}catch(e){}V.rec=null;}
+  var h=V.hist.pop();
+  V.stage=h.stage;V.items=h.items;V.asked=h.asked;V.qText=h.qText;V.res=h.res;V.turns.length=h.turns;V.draft=h.ans;V.known=h.known;V.filled=false;
+  cmpPaint('');
 }
 function cmpMicPaint(){
   var b=$('#cmvMic');if(!b||!CMPV)return;
@@ -33739,6 +33877,7 @@ function cmpSubmit(){
   var ta=$('#cmvA'),a=String((ta&&ta.value)||'').replace(/^\s+|\s+$/g,'');
   if(!a){var st=$('#cmvSt');if(st)st.textContent='まだ何も入っていません。「話す」を押して話すか、文字で入れてください。';return;}
   if(CMPV.rec){try{CMPV.rec.abort();}catch(e){}CMPV.rec=null;}
+  cmpSnap(a);
   CMPV.turns.push({q:CMPV.qText,a:a});CMPV.draft='';
   if(CMPV.local){cmpLocalDone();return;}
   cmpAsk();
@@ -33758,7 +33897,7 @@ function cmpAsk(){
     /* 設定がない・上限：この回はもう SI に聞かず、話した内容をそのまま欄に入れる */
     if(e&&(e.code==='no_key'||e.code==='day_limit'||e.status===503||e.status===429)){V.local=true;V.err=(e&&e.message)||'';cmpLocalDone();return;}
     /* つながらない・返事が壊れていた：答えを欄に戻して、もう一度押せるようにする（声の回数に数えない） */
-    var last=V.turns.pop();V.draft=last?last.a:'';
+    var last=V.turns.pop();V.draft=last?last.a:'';V.hist.pop();
     cmpPaint((e&&e.message)||'SIに聞けませんでした。もう一度「進む」を押してください。');
   });
 }
@@ -33840,9 +33979,11 @@ function cmpPaint(msg){
   box.innerHTML='<div class="cmpv-box" style="border:2px solid #378ADD;background:#F3F8FE;border-radius:10px;padding:12px 14px;margin-bottom:12px;">'
     +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;">'
       +'<b style="font-size:14px;">話して文案を作る</b>'
-      +'<span class="muted" style="font-size:12px;">'+esc('声の入力 '+Math.min(n+(V.busy?0:1),CMP_MAX)+'/'+CMP_MAX+'回')+'</span>'
+      +'<span class="muted" style="font-size:12px;">'+esc('話した回数 '+Math.min(n+(V.busy?0:1),CMP_MAX)+'/'+CMP_MAX+'回')+'</span>'
       +'<span style="flex:1;"></span>'
     +'</div>'
+    /* 何のための枠かを1行で（2026-11-30 安田さんのご依頼・話して記録すると同じ形） */
+    +'<div class="muted" style="font-size:12.5px;margin:-2px 0 6px;">話すだけで、足りない項目を聞き返して文案を作ります。1つずつ手で入れる必要はありません。</div>'
     +(V.stage==='first'
       ?'<div style="font-size:15px;font-weight:700;line-height:1.6;margin:2px 0 4px;">'+esc(f.t)+'</div><div class="muted" style="font-size:12px;margin-bottom:8px;">'+esc(f.ex)+'</div>'
       :'<div style="font-size:14px;font-weight:700;margin:2px 0 4px;">足りない項目があります。番号の順に、まとめて答えてください。</div>'
@@ -33855,6 +33996,7 @@ function cmpPaint(msg){
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">'
       +(sr?'<button type="button" class="btn btn-primary lk-skip" id="cmvMic"'+(V.busy?' disabled':'')+'>'+ic('mic')+'話す</button>':'')
       +'<button type="button" class="btn lk-skip'+(sr?'':' btn-primary')+'" id="cmvGo"'+(V.busy?' disabled':'')+'>進む</button>'
+      +'<button type="button" class="btn lk-skip" id="cmvBack"'+((V.busy||!V.hist.length)?' disabled':'')+'>戻る</button>'
       +'<span style="flex:1;"></span>'
       +(V.stage==='more'?'<button type="button" class="btn lk-skip" id="cmvEnd"'+(V.busy?' disabled':'')+'>文案にする</button>':'')
       +'<button type="button" class="btn btn-ghost lk-skip" id="cmvX">やめる</button>'
@@ -33862,9 +34004,9 @@ function cmpPaint(msg){
     +'</div>';
   var ta=$('#cmvA');if(ta)ta.oninput=function(){if(CMPV)CMPV.draft=ta.value;};
   var b;
-  if((b=$('#cmvTts')))b.onchange=function(){CMPV.tts=b.checked;try{var pf=JSON.parse(localStorage.getItem('edugrow_voicePref')||'null')||{};pf.tts=b.checked;localStorage.setItem('edugrow_voicePref',JSON.stringify(pf));}catch(e){}if(!b.checked){try{window.speechSynthesis.cancel();}catch(e){}}};
   if((b=$('#cmvMic')))b.onclick=cmpListen;
   if((b=$('#cmvGo')))b.onclick=cmpSubmit;
+  if((b=$('#cmvBack')))b.onclick=cmpUndo;
   if((b=$('#cmvEnd')))b.onclick=function(){if(CMPV.rec){try{CMPV.rec.abort();}catch(e){}CMPV.rec=null;}cmpFinish();};
   if((b=$('#cmvX')))b.onclick=function(){if(CMPV.turns.length&&!confirm('内容を使わずにやめますか？'))return;cmpStop();};
   cmpMicPaint();
@@ -34075,7 +34217,8 @@ function dmVoiceWire(){
   var v=DM_V;if(!v)return;
   document.querySelectorAll('[data-dvt]').forEach(function(t){t.oninput=function(){var it=v.items[+t.getAttribute('data-dvt')];if(it)it.text=t.value;};});
   document.querySelectorAll('[data-dvx]').forEach(function(x){x.onclick=function(){v.items.splice(+x.getAttribute('data-dvx'),1);if(!v.items.length)DM_V=null;renderDM();};});
-  var cl=$('#dvClear');if(cl)cl.onclick=function(){DM_V=null;renderDM();};
+  /* ★DM の下書きは確かめずに消していた（連絡帳の「下書きを消す」は確かめる・2026-11-30 そろえた） */
+  var cl=$('#dvClear');if(cl)cl.onclick=function(){if(!confirm('下書きを消しますか？'))return;DM_V=null;renderDM();};
   var inn=$('#dvIn');if(inn)inn.onclick=function(){var it=v.items[0];dmSel=it.cid;var t=it.text;DM_V=null;renderDM();var ta=$('#dmText');if(ta){ta.value=t;ta.focus();}};
   var go=$('#dvGo');if(go)go.onclick=function(){
     var all=enrolled(),list=[],msg=$('#dvMsg');
@@ -34126,13 +34269,15 @@ function bRcptNoteHTML(r){
   if(r.exclude.length)a.push('<span data-nolang="1">'+esc(r.exclude.map(childFullNameHon).join('・'))+'</span><span>を除く</span>');
   return a.join('<span> ＋ </span>');
 }
+/* ★見出しとボタンが「声・チラシから作る」「声から作成」のままで、ほかの画面の「話して〜」とそろっていなかった（2026-11-30 安田さんのご依頼）。
+   枠の中の「声の入力 1/3回」も「話した回数」にした。端末が声に対応していないときの知らせは「声」のまま */
 function bVoiceCardHTML(def){
   var k=bVoiceKind(def),ev=bVoiceCanEvent();
   if(!k&&!ev)return '';
-  return '<div class="card" style="margin-bottom:16px;" id="bVoiceCard"><h3>'+ic('mic')+'声・チラシから作る</h3>'
+  return '<div class="card" style="margin-bottom:16px;" id="bVoiceCard"><h3>'+ic('mic')+'話して・チラシから作る</h3>'
     +'<div class="muted" style="font-size:12px;margin:-4px 0 10px;line-height:1.8;">伝えたいことを話すと、足りない項目を番号つきで聞いてから文案を作ります。配信先も「2歳児クラスで今日登園した子、〇〇さんは除いて」のように話せます。</div>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">'
-    +(k?'<button type="button" class="btn btn-primary btn-sm" id="bvTpl">'+ic('mic')+'声から作成</button><span class="muted" style="font-size:12px;" data-nolang="1">'+esc(def.label)+'</span>':'')
+    +(k?'<button type="button" class="btn btn-primary btn-sm" id="bvTpl">'+ic('mic')+'話して作成</button><span class="muted" style="font-size:12px;" data-nolang="1">'+esc(def.label)+'</span>':'')
     +(ev?'<span style="flex-basis:100%;height:0;"></span><span style="font-size:12.5px;font-weight:700;">新しいイベントの参加募集</span>'
       +'<button type="button" class="btn btn-sm" id="bvEvt">'+ic('mic')+'話して作成</button><button type="button" class="btn btn-sm" id="bvFly">'+ic('doc')+'チラシから作成</button>'
       +'<input type="file" id="bvFile" accept="image/jpeg,image/png,image/webp,application/pdf" hidden>':'')
@@ -35044,7 +35189,13 @@ function logModal(type,idx){
   var fm={};D.fields.forEach(function(f){if(f.k)fm[f.k]=f;});
   var hasWx=!!fm.wx,wxMsg='',wxBusy=false;
   var m=el('div',{class:'modal-bg'});$('#modalRoot').appendChild(m);
-  m.addEventListener('click',function(e){if(e.target===m)m.remove();});
+  /* ★散歩・プールにも「話して記録する」（2026-11-30 安田さんのご依頼）。ヒヤリハットと同じ質問の枠を使う（vkind が sanpo / pool）。
+     バス等運行簿は対象外 */
+  var vkind=LOG_TPL_KIND[type]||'',lgDraft=null,lgFu=null,lgEvBase=[];
+  /* ★外を押す・キャンセルで、保存していない内容を黙って捨てていた（ヒヤリハットと同じ直し・2026-11-30）。閉じる前に確かめる */
+  var _lgOpen0=null;
+  function lgTryClose(){collect();if(_lgOpen0!==null&&JSON.stringify(r)!==_lgOpen0&&!confirm('保存していない内容があります。閉じると消えます。閉じますか？'))return;aiVoiceDrop(m);m.remove();}
+  m.addEventListener('click',function(e){if(e.target===m)lgTryClose();});
   function fieldHTML(f){
     var v=r[f.k],h='';
     if(f.sec)return '<div style="font-weight:700;font-size:13px;padding:6px 10px;background:#F1EFE8;border-radius:6px;margin-top:4px;">'+esc(f.sec)+'</div>';
@@ -35109,7 +35260,10 @@ function logModal(type,idx){
       if(!m.parentNode)return;
       collect();
       if(err){wxMsg=auto?'':(err.message||'気象情報を取れませんでした。手で入れてください。');draw();return;}
-      logWxApply(r,j,force);draw();});
+      /* 開いたときに自動で入れた気象情報は「書き換えた」に数えない（何もせず閉じても確かめを出さない） */
+      var clean0=_lgOpen0!==null&&JSON.stringify(r)===_lgOpen0;
+      logWxApply(r,j,force);draw();
+      if(auto&&clean0){collect();_lgOpen0=JSON.stringify(r);}});
   }
   /* ★空白だけの「行き先」が通っていた（/\\s/ と書いていて、空白ではなく「\s」という文字を消していた）。保存をここにまとめたときに直した */
   function saveRec(){collect();
@@ -35120,13 +35274,60 @@ function logModal(type,idx){
     if(wn&&!confirm(wn+'。\n車内と名簿をもう一度確かめてください。\n\nこのまま保存しますか？'))return false;
     var ev=logEvents(r);if(ev.length)r.events=ev;else delete r.events;
     try{r.by=(currentStaff()||{}).name||r.by||'';}catch(e){}
+    aiVoiceDrop(m);
     var l=stGet(K,[])||[];if(idx!=null)l[idx]=r;else l.push(r);stSet(K,l);m.remove();edLogList(type);return true;}
+  /* ── 話して記録する（散歩・プール）──
+     vals：いまの欄の値（写し）。apply：声の答えを欄に入れる（職員は職員管理の名前に合わせ、数は数だけ、出来事は始める前の出来事に足す） */
+  function lgVals(){collect();return JSON.parse(JSON.stringify(r));}
+  function lgStaffOne(n){
+    var all=logStaffNames(),s=String(n||'').replace(/[\s　]+/g,''),hit='';
+    all.forEach(function(x){if(!hit&&String(x).replace(/[\s　]+/g,'')===s)hit=x;});
+    if(!hit){var c=cmpStaffMatch(n);if(all.indexOf(c)>-1)hit=c;}
+    return hit;
+  }
+  function lgApply(f,add,info){
+    var L=AIV_LABELS[vkind]||{},k,fd,val,names;
+    for(k in f){
+      if(!Object.prototype.hasOwnProperty.call(f,k)||!L[k]||!fm[k])continue;
+      fd=fm[k];val=f[k];
+      if(val==null||val===''||(Array.isArray(val)&&!val.length))continue;
+      if(fd.t==='events'){
+        var add1=(Array.isArray(val)?val:[{t:String(val),child:''}]).map(function(e){
+          var c=e.child?aiVoiceKidIn(e.child):null;return {t:String(e.t||''),child:c?childName(c):''};}).filter(function(e){return e.t;});
+        r.events=(add?(Array.isArray(r.events)?r.events:[]):lgEvBase).concat(add1);
+        continue;}
+      if(fd.t==='staffs'){
+        names=[];
+        (Array.isArray(val)?val:aiVoiceStaffIn(val)).forEach(function(n){var h=lgStaffOne(n);if(h&&names.indexOf(h)<0)names.push(h);});
+        if(names.length)r[k]=add?(Array.isArray(r[k])?r[k]:[]).concat(names.filter(function(n){return (r[k]||[]).indexOf(n)<0;})):names;
+        continue;}
+      if(fd.t==='number'){var mm=/-?\d+(?:\.\d+)?/.exec(aiToHalf(String(val)));if(!mm)continue;r[k]=mm[0];
+        if(k==='airT'||k==='hum'){r.wxManual=logWxManual(r);r.wxManual[k]=true;}continue;}
+      if(fd.t==='pick'){if((fd.opts||[]).indexOf(String(val))<0)continue;r[k]=String(val);if(k==='weather'){r.wxManual=logWxManual(r);r.wxManual.weather=true;}continue;}
+      if(fd.t==='time'){var tm=/^\d{2}:\d{2}$/.test(String(val))?String(val):(aiVoiceTimes(val)[0]||'');if(tm)r[k]=tm;continue;}
+      if(add&&info==null&&!logEmpty(r[k])){r[k]=String(r[k]).replace(/\s+$/,'')+'\n'+val;continue;}
+      r[k]=String(val);
+    }
+    /* 担当職員数が空なら、名前の入った職員の数を入れる（散歩は引率する職員、プールは指導＋監視） */
+    if(logEmpty(r.planStaffN)&&fm.planStaffN){var ppl=[];(r.planLead||[]).concat(r.planWatch||[]).forEach(function(n){if(ppl.indexOf(n)<0)ppl.push(n);});if(ppl.length)r.planStaffN=String(ppl.length);}
+    if(info){lgDraft={local:info.local,err:info.err};if(info.fu)lgFu=info.fu;}
+  }
+  function lgFirstMissEl(){var mi=aiVoiceMissing(vkind,lgVals())[0];return mi?(m.querySelector('[data-lf="'+mi+'"]')||m.querySelector('[data-lm="'+mi+'"]')):null;}
+  var VO={kind:vkind,m:m,get:lgVals,apply:lgApply,rerender:function(){draw();},firstMissEl:lgFirstMissEl,
+    fu:function(){return lgFu||{questions:[],suggestions:[]};},ignore:function(){return null;},
+    begin:function(){collect();lgEvBase=JSON.parse(JSON.stringify(Array.isArray(r.events)?r.events:[]));},
+    restore:function(f){r=JSON.parse(JSON.stringify(f));draw();}};
   function draw(){
     var wide=function(f){return f.sec||f.t==='area'||f.t==='checks'||f.t==='staffs'||f.t==='pick'||f.t==='ages'||f.t==='wx'||f.t==='events'||(f.t==='text'&&f.k!=='weather');};
+    var vOpen=!!(AIV&&AIV.o.owner===m),miss=(vkind&&lgDraft)?aiVoiceMissing(vkind,r):[];
     m.innerHTML='<div class="modal" style="width:680px;padding:22px 24px;"><h2 style="margin-top:0;">'+esc(D.title)+'</h2>'
+      /* 質問の枠が開いているあいだは、このボタンを出さない（ヒヤリハットと同じ） */
+      +((vkind&&!vOpen)?'<div style="display:flex;justify-content:flex-end;margin:-8px 0 10px;"><button type="button" class="btn btn-sm btn-primary" id="lgVoice">'+ic('mic')+'話して記録する</button></div>':'')
       +(r.tplName?'<div class="muted" style="font-size:12px;margin:-6px 0 10px;"><span>ふだんの計画から作りました：</span><span data-nolang="1">'+esc(r.tplName)+'</span></div>':'')
+      +(vkind?'<div data-vbox="1"></div>'+aiVoiceDraftHtml(vkind,miss,lgDraft):'')
       +'<div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;">'
       +D.fields.map(function(f){return '<div style="'+(wide(f)?'grid-column:1/-1;':'')+'">'+fieldHTML(f)+'</div>';}).join('')+'</div>'
+      +(vkind?aiVoiceFuHtml(vkind,lgFu):'')
       /* 園で足した項目（2026-11-10）。値は r.ext に入り、下の「保存」で一緒に残る */
       +'<div data-rfbox="1"></div>'
       +'<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px;">'
@@ -35165,10 +35366,19 @@ function logModal(type,idx){
       logPlanFields(D).forEach(function(f){if(!logEmpty(r[f.k]))t[f.k]=JSON.parse(JSON.stringify(r[f.k]));});
       logTplEdit(type,null,t,null);};
     $('#lgPr1').onclick=function(){collect();printDoc(D.title,logPrintBody(type,[r]));};
-    $('#lgX').onclick=function(){m.remove();};
+    $('#lgX').onclick=lgTryClose;
     $('#lgSave').onclick=function(){saveRec();};
+    if(vkind){
+      if($('#lgVoice'))$('#lgVoice').onclick=function(){aiVoiceStart(VO,null);draw();};
+      aiVoiceWire(VO);
+      /* 描き直しても、質問の途中ならそのまま出す */
+      if(vOpen)aiVoicePaint();
+    }
   }
   draw();
+  collect();_lgOpen0=JSON.stringify(r);
+  /* 新しい記録は、開いたらすぐ質問の枠を出す（マイクは「話す」を押してから・ヒヤリハットと同じ） */
+  if(vkind&&idx==null)setTimeout(function(){if(document.body.contains(m)){aiVoiceStart(VO,null,{quiet:true});draw();}},0);
   /* その日が来ていて、天気・気温・湿度が3つとも空なら、開いたときに気象情報を入れる（取れなくても何も言わない） */
   if(hasWx&&r.date&&r.date<=todayISO()&&logEmpty(r.weather)&&logEmpty(r.airT)&&logEmpty(r.hum)&&!r.wx
     &&typeof API_LIVE!=='undefined'&&API_LIVE&&API.base()&&API.token())wxRun(false,true);
