@@ -7906,7 +7906,7 @@ var LOCK_LABELS={att:'出欠',temp:'体温',opts:'オプション',h:'身長',w:
   symptoms:'症状',cat:'種類',opt:'内容',parentNote:'保護者からの連絡',
   charge:'担当',result:'結果',lab:'検査機関',date:'日づけ',
   come:'登園時刻',leave:'降園時刻',comeSrc:'登園時刻の出どころ',leaveSrc:'降園時刻の出どころ',
-  attSrc:'出欠の出どころ',attCi:'未来WAの登園から入れた出欠',attDiff:'連絡とのちがい',fromParent:'保護者からの連絡の種類',
+  attSrc:'出欠の出どころ',absAuto:'保護者の連絡から自動で入れた印',attCi:'未来WAの登園から入れた出欠',attDiff:'連絡とのちがい',fromParent:'保護者からの連絡の種類',
   ciOff:'先生が外した未来WAの登園・降園',ext:'この園で足した項目'};
 var LOCK_LAB_OVERRIDE=null;
 function lockLab(k){
@@ -13123,7 +13123,12 @@ function renderHome(){
           +'<span class="muted habsw">'+esc(a.reason||'')+'</span>'
           /* 保護者の連絡は園の帳簿には入らない（入れると確定した記録が
              保護者の操作で書き換わる）。先生が中身を見て、ここから書き写す。 */
-          +(c?('<button class="btn btn-sm" data-abscopy="'+esc(a.date+'|'+a.childId+'|'+(a.kind||'欠席'))+'">登園シートに書き写す</button>'):'')
+          /* 2026-12-01 から、届いた連絡は登園シートに自動で入る（absAutoApply）。入っていれば、その印だけ出す */
+          +(c?(function(){
+            var rr=((stGet('rec_登園シート',{})||{})[a.date]||{}).rows||{},r0=rr[String(a.childId)];
+            if(r0&&r0.att&&r0.att===absMarkOf(a.kind||'欠席'))return '<span class="tag" style="background:#EAF3DE;border-color:#C5DFA6;color:#3B6D11;">登園シートに入りました</span>';
+            return '<button class="btn btn-sm" data-abscopy="'+esc(a.date+'|'+a.childId+'|'+(a.kind||'欠席'))+'">登園シートに書き写す</button>';
+          })():'')
           +'</div>';
       }).join('')
       +(abs.length>12?'<div class="muted" style="margin-top:8px;font-size:12px;">ほか'+(abs.length-12)+'件</div>':'')
@@ -17633,7 +17638,7 @@ var EN_DICT={
 'SIが読み取ったクラス像':'Class profile from SI',
 '年間発達マップをつくった':'Created annual development map',
 '下書きとして保存しました':'Saved as draft',
-'登園シートに書き写す':'Copy to attendance sheet',
+'登園シートに書き写す':'Copy to attendance sheet','登園シートに入りました':'Added to attendance sheet','保護者から':'From parent','保護者からの連絡で自動で入りました。押せば直せます。':'Added automatically from the parent\'s notice. Tap to change.',
 'は売上に数えていません。':'not counted in sales.',
 '（園児が見つかりません）':'(Child not found)',
 'まだ一度も入っていません':'Never signed in',
@@ -31877,7 +31882,7 @@ function edTouen(){
         +touenCiLateHtml(recDate,c.id,r,d)
         /* 保護者からの連絡で入った印と、先生の入力と食い違っている印 */
         /* ★未来WAで押した登園は、時刻の行にもう「保護者」の札が付いている。同じ札が2つ並ばないよう、そのときは出さない（2026-10-05） */
-        +(r.attSrc==='保護者'&&!(r.attCi&&(r.comeSrc==='保護者'||r.leaveSrc==='保護者'))?'<span class="tag" title="'+(r.attCi?'保護者が未来WAで押した登園です。押し間違いのときは、1回押すと外れます。':'保護者からの連絡で入りました。押せば直せます。')+'" style="background:#FAEEDA;border-color:#E9C88B;color:#854F0B;margin-left:5px;font-size:10.5px;">保護者</span>':'')
+        +(r.attSrc==='保護者'&&!(r.attCi&&(r.comeSrc==='保護者'||r.leaveSrc==='保護者'))?'<span class="tag" title="'+(r.attCi?'保護者が未来WAで押した登園です。押し間違いのときは、1回押すと外れます。':'保護者からの連絡で自動で入りました。押せば直せます。')+'" style="background:#FAEEDA;border-color:#E9C88B;color:#854F0B;margin-left:5px;font-size:10.5px;">'+(r.attCi?'保護者':'保護者から')+'</span>':'')
         +(r.attDiff?'<span class="tag" title="保護者からは「'+esc(r.attDiff)+'」と連絡が届いています" style="background:#FCEBEB;border-color:#E8C9C9;color:#A32D2D;margin-left:5px;font-size:10.5px;">連絡は'+esc(r.attDiff)+'</span>':'')
         +'</td>'+
       /* ★体温は押すと検温の窓が開くボタン（2026-10-05 安田さんのご指示）。2回目からは「＋」で足す */
@@ -39645,7 +39650,9 @@ var PSTATE={keys:['absence_log','dm_out','checkin_log','wa_renraku'],busy:false,
           raw('cocoas_pstate_'+k,JSON.stringify(isArr?arr:obj));
         })
         .catch(function(){/* 取れなくても園の画面は動かす */});
-    })).then(function(){PSTATE.at=new Date();PSTATE.busy=false;});
+    })).then(function(){PSTATE.at=new Date();PSTATE.busy=false;
+      /* 保護者の欠席連絡を登園シートに入れる（2026-12-01） */
+      try{absAutoApply();}catch(e){}});
   },
   /* サーバにつないでいないとき（商談のデモなど）は、
      同じ端末の保護者画面が書いたものをそのまま読む。
@@ -41373,6 +41380,49 @@ function absFromParent(date,cid){
     var last=a[a.length-1];
     return {mark:absMarkOf(last.kind),kind:last.kind,at:last.at||''};
   }catch(e){ return null; }
+}
+/* ══ 保護者の欠席・遅刻・早退の連絡を、登園シート（帳簿）にそのまま入れる ══════════
+   2026-12-01 安田さんのご判断「欠席連絡は出席簿に自動で入れる（先生が直せる）」。
+   ★それまでは、登園シートを開いたときに画面へ出すだけで、先生が保存するまで帳簿に入らなかった。
+     開かなかった日は、本日の出席・配置・健康チェックなど帳簿を読むところで、休みの子が空欄のままだった。
+   ・入れるのは、先生がまだ何も入れていない欄だけ（att が空）。先生が入れたものは上書きしない。
+   ・確定ずみの日（lock）には入れない（監査の紙を保護者の連絡で変えない）。
+   ・同じ連絡は1回だけ入れる（absAuto に連絡の時刻を残す）。先生が消したあとに、同じ連絡で入れ直さない。
+   ・きょうから先（と、まだ確定していない過去7日）の分だけ。
+   ・入れた欄には「保護者から」の札が出る（attSrc='保護者'）。先生が押せば、いつもどおり直せる。 */
+function absAutoApply(){
+  if(!currentStaff())return 0;
+  try{ if(typeof canView==='function'&&!canView(recPageOf('登園（出席）')))return 0; }catch(e){}
+  var list=PSTATE.list('absence_log');
+  if(!list.length)return 0;
+  var t=todayISO(),from=iso(addDays(-7)),last={};
+  list.forEach(function(x){
+    if(!x||!x.date||!absMarkOf(x.kind)||x.date<from)return;
+    var k=x.date+'|'+String(x.childId);
+    if(!last[k]||String(last[k].at||'')<=String(x.at||''))last[k]=x;
+  });
+  var K='rec_登園シート',data=stGet(K,{})||{},n=0,keys=Object.keys(last);
+  keys.forEach(function(k){
+    var x=last[k],date=x.date,cid=String(x.childId);
+    if(!(DB.contacts||[]).filter(function(c){return String(c.id)===cid;})[0])return;
+    var d=data[date];
+    if(d&&isLocked(d))return;
+    var r=d&&d.rows&&d.rows[cid];
+    var stamp=String(x.at||'')+'|'+x.kind;
+    if(r&&r.absAuto===stamp)return;
+    if(r&&r.att)return;
+    if(!d){d={klass:(x.klass&&CLASSES.indexOf(x.klass)>-1)?x.klass:(CLASSES[0]||''),weather:'',temp:'',hum:'',rows:{},memo:'',by:''};data[date]=d;}
+    if(!d.rows)d.rows={};
+    r=d.rows[cid]||(d.rows[cid]={att:'',temp:'',opts:{}});
+    r.att=absMarkOf(x.kind);r.attSrc='保護者';r.attDiff='';r.fromParent=x.kind;r.absAuto=stamp;
+    if(x.kind==='欠席'){
+      if(r.comeSrc==='保護者'){delete r.come;delete r.comeSrc;}
+      if(r.leaveSrc==='保護者'){delete r.leave;delete r.leaveSrc;}
+    }
+    n++;
+  });
+  if(n)stSet(K,data);
+  return n;
 }
 /* ══ 保護者が未来WAで押した登園・降園を、登園シートの空欄に出す ══════════
    （2026-09-14 安田さん・Remiさんのご決定：登園・降園は未来WAで押す。PINコードは使わない）
