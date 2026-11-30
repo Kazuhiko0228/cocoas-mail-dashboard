@@ -32922,7 +32922,8 @@ function hiyariModal(idx,log,K){
     }
     if(f.child){var c=hyChildFind(kids,f.child)||aiVoiceKidIn(f.child);
       if(c){r.child=childFullName(c);r.childId=c.id;r.klass=c.klass||'';if(CLASSES.indexOf(c.klass)>-1)hyCls=c.klass;}
-      else r.child=f.child;}
+      /* ★伏せた名前（○○君など）をそのまま児童の欄に入れていた。当たらないときは空のままにして、選んでもらう */
+      else if(String(f.child).indexOf('○')<0&&!/^児[A-Z]+$/.test(f.child))r.child=f.child;}
     if(f.klass&&!r.childId){r.klass=f.klass;if(CLASSES.indexOf(f.klass)>-1)hyCls=f.klass;}
     /* けがなし → 「けがなし」と書き、種類が空ならヒヤリハット。けがあり → 種類に怪我 */
     if(r.injury==='なし'){if(!r.injuryText)r.injuryText='けがなし';if(!r.types.length)r.types.push('ヒヤリハット');}
@@ -33121,11 +33122,11 @@ function aiVoiceHide(t,M){
   M.to.forEach(function(p){
     if(s.indexOf(p[0])<0)return;
     /* ★「保護者Aさん」の形で送ると、サーバの伏せ字（〜さん）で呼び名ごと消えるので、敬称ごと置き換える */
-    ['ちゃん','くん','さん','様','先生',''].forEach(function(suf){s=s.split(p[0]+suf).join(p[1]);});
+    ['ちゃん','くん','君','さん','様','先生',''].forEach(function(suf){s=s.split(p[0]+suf).join(p[1]);});
   });
   /* ★名簿のどの子にも当たらない「〇〇ちゃん・〇〇くん」は、そのまま SI に届いていた。伏せて送り、
      画面で「どの子か分かりませんでした」と知らせる（2026-11-30） */
-  s=s.replace(/([\u3041-\u3096]{1,5}|[\u30a1-\u30fc]{1,6}|[\u4e00-\u9fff\u3005]{1,3})(ちゃん|くん)/g,function(all,w,suf){
+  s=s.replace(/([\u3041-\u3096]{1,5}|[\u30a1-\u30fc]{1,6}|[\u4e00-\u9fff\u3005]{1,3})(ちゃん|くん|君)/g,function(all,w,suf){
     /* 名前の前についた助詞（で・と・が…）は名前に含めない */
     var pre='';if(w.length>2&&/^[でとがはのにをもへ]/.test(w)&&/^[\u3041-\u3096]+$/.test(w)){pre=w.charAt(0);w=w.slice(1);}
     if(/^(児|保護者|職員)/.test(w)||AIV_UNK_SKIP.indexOf(w+suf)>-1)return pre+w+suf;
@@ -48635,6 +48636,13 @@ function miraMap(){
        どの子か当たらず、名前がそのまま SI に届いていた（2026-11-30 安田さんのご指摘）。
        ふりがな（ひらがな・カタカナ）と、生徒情報の「呼び名・あだ名」でも当てる */
     miraKidAliases(c).forEach(function(n){m.names.push([n,code]);});});
+  /* ★「高橋君」のように名字で呼ぶことが多いのに、名字では当てていなかった（2026-11-30 安田さんのご指摘）。
+     在園児の中で1人だけの名字は、くん・ちゃん・君付きで、その子に当てる。2人以上いる名字は当てない（取り違えを防ぐ） */
+  var sc={},sk={};Object.keys(m.byCode).forEach(function(code){var c=m.byCode[code],p=String(childFullName(c)||'').replace(/^\s+|\s+$/g,'').split(/[\s\u3000]+/);
+    if(p.length>1&&p[0]){sc[p[0]]=(sc[p[0]]||0)+1;sk[p[0]]=code;}
+    var kp=String((c&&c.childKana)||'').replace(/^\s+|\s+$/g,'').split(/[\s\u3000]+/);if(kp.length>1&&kp[0]){var kk='kana:'+kanaToHira(kp[0]);sc[kk]=(sc[kk]||0)+1;sk[kk]=code;}});
+  Object.keys(sc).forEach(function(n){if(sc[n]!==1)return;var w=n.indexOf('kana:')===0?n.slice(5):n,code=sk[n];
+    [w,kanaToKata(w)].forEach(function(v){['くん','ちゃん','君'].forEach(function(suf){m.names.push([v+suf,code]);});});});
   m.names.sort(function(a,b){return b[0].length-a[0].length;});
   return m;
 }
