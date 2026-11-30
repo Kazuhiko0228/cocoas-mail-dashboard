@@ -32945,7 +32945,8 @@ function hiyariModal(idx,log,K){
     var tmOk=!r.time||/^\d{2}:\d{2}$/.test(r.time);
     m.innerHTML='<div class="modal" style="width:720px;"><h2>事故・ヒヤリハットの記録</h2>'+
       /* ★はじめ見出し（h2）の中に置いたら、見出しの絵の色（緑）がボタンの地の色と同じで、マイクの絵が見えなかった */
-      '<div style="display:flex;justify-content:flex-end;margin:-8px 0 10px;"><button type="button" class="btn btn-sm btn-primary" id="hy_voice">'+ic('mic')+'話して記録する</button></div>'+
+      /* ★新しい記録は質問の枠が最初から開くので、開いているあいだはこのボタンを出さない（2026-11-30 安田さんのご指摘） */
+      ((AIV&&AIV.o.owner===m)?'':'<div style="display:flex;justify-content:flex-end;margin:-8px 0 10px;"><button type="button" class="btn btn-sm btn-primary" id="hy_voice">'+ic('mic')+'話して記録する</button></div>')+
       lockBarHtml(r)+
       '<div data-vbox="1"></div>'+
       aiVoiceDraftHtml('hiyari',miss,hyDraft)+
@@ -32978,7 +32979,7 @@ function hiyariModal(idx,log,K){
     $('#hy_parts').onclick=function(){collect();var ns=hyPartsApply(r,hyPartsFromText(r.injuryText));render();
       if(ns.length)alert('左右が分からなかった部位：'+ns.join('・')+'\n「右ひざ」のように左右を書くか、人の形を押して印を付けてください。');};
     $('#hy_clear').onclick=function(){collect();r.marks=[];render();};
-    $('#hy_voice').onclick=function(){collect();aiVoiceStart(VO,null);};
+    if($('#hy_voice'))$('#hy_voice').onclick=function(){collect();aiVoiceStart(VO,null);render();};
     $('#hy_cancel').onclick=hyTryClose;
     $('#hy_save').onclick=function(){
       collect();
@@ -33006,6 +33007,8 @@ function hiyariModal(idx,log,K){
     if(AIV&&AIV.o.owner===m)aiVoicePaint();
   }
   render();
+  /* ★新しい記録は、開いたらすぐ質問の枠を出す（「話して記録する」を押さなくてよい・2026-11-30 安田さんのご指摘）。マイクは「話す」を押してから */
+  if(isNew)setTimeout(function(){if(document.body.contains(m)){aiVoiceStart(VO,null,{quiet:true});render();}},0);
 }
 /* 記録の園児。番号（childId・2026-11-29〜）があれば番号で、無ければ名前で探す */
 function hyKidOf(kids,r){
@@ -33237,7 +33240,7 @@ function aiVoiceOpen(o){
   /* 話して文案を作る（CMPV）が開いていたら閉じる。マイクと読み上げは1つずつ */
   if(CMPV)cmpStop();
   /* ★読み上げと「自動で次へ」のチェックは外した（2026-11-30 安田さんのご判断「読み上げは要らない・次へは決まりで」）。読み上げはしない・話し終えて止めたら次へ進む */
-  AIV={o:o,turns:[],vals:{},done:{},tts:false,auto:!!aiVoiceSR(),hist:[],cur:null,rec:null,local:!memoOnline(),last:[],busy:false,parts:[],draft:'',fu:null,err:''};
+  AIV={o:o,turns:[],vals:{},done:{},tts:false,auto:!!aiVoiceSR(),hist:[],quiet:!!o.quiet,cur:null,rec:null,local:!memoOnline(),last:[],busy:false,parts:[],draft:'',fu:null,err:''};
   aiVoiceNext();
 }
 function aiVoiceNext(){
@@ -33246,6 +33249,8 @@ function aiVoiceNext(){
   AIV.cur=q;AIV.draft='';
   if(!q){aiVoiceFinish();return;}
   aiVoicePaint(AIV.err&&AIV.local?AIV.err:'');
+  /* 自動で開いたときの最初の質問は、マイクを勝手に始めない */
+  if(AIV.quiet){AIV.quiet=false;return;}
   aiVoiceSay(q.q,function(){if(AIV&&AIV.cur===q&&AIV.auto&&!AIV.busy)aiVoiceListen();});
 }
 function aiVoiceMicPaint(){
@@ -33400,8 +33405,10 @@ function aiVoiceStop(){
   if(!AIV)return;
   try{if(AIV.rec)AIV.rec.abort();}catch(e){}
   try{if(window.speechSynthesis)window.speechSynthesis.cancel();}catch(e){}
-  var b=AIV.o.box();AIV=null;
+  var b=AIV.o.box(),rd=AIV.o.redraw;AIV=null;
   if(b)b.innerHTML='';
+  /* 枠を閉じたら「話して記録する」のボタンを出し直す */
+  if(rd){try{rd();}catch(e){}}
 }
 /* 窓を閉じたら、聞いている途中でも止める */
 function aiVoiceDrop(owner){if(AIV&&AIV.o.owner===owner)aiVoiceStop();}
@@ -33426,7 +33433,7 @@ function aiVoicePaint(msg){
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">'
       +(sr?'<button type="button" class="btn btn-primary lk-skip" id="aivMic"'+(AIV.busy?' disabled':'')+'>'+ic('mic')+'話す</button>':'')
       +'<button type="button" class="btn lk-skip'+(sr?'':' btn-primary')+'" id="aivNext"'+(AIV.busy?' disabled':'')+'>次へ</button>'
-      +(AIV.hist.length?'<button type="button" class="btn lk-skip" id="aivBack"'+(AIV.busy?' disabled':'')+'>戻る</button>':'')
+      +'<button type="button" class="btn lk-skip" id="aivBack"'+((AIV.busy||!AIV.hist.length)?' disabled':'')+'>戻る</button>'
       +'<button type="button" class="btn btn-ghost lk-skip" id="aivSkip"'+(AIV.busy?' disabled':'')+'>とばす</button>'
       +'<span style="flex:1;"></span>'
       +'<button type="button" class="btn lk-skip" id="aivEnd"'+(AIV.busy?' disabled':'')+'>下書きにする</button>'
@@ -33488,8 +33495,8 @@ function aiVoiceWire(o){
   m.querySelectorAll('[data-fux]').forEach(function(x){x.onclick=function(){o.fu().suggestions.splice(+x.getAttribute('data-fux'),1);o.rerender();};});
 }
 /* 声の質問を始める（「声で記録する」・「追加で質問に答える」・提案の「この質問に答える」） */
-function aiVoiceStart(o,extra){
-  aiVoiceOpen({kind:o.kind,owner:o.m,box:function(){return o.m.querySelector('[data-vbox]');},get:o.get,ignore:extra?null:o.ignore(),
+function aiVoiceStart(o,extra,opt){
+  aiVoiceOpen({kind:o.kind,owner:o.m,quiet:!!(opt&&opt.quiet),redraw:o.rerender,box:function(){return o.m.querySelector('[data-vbox]');},get:o.get,ignore:extra?null:o.ignore(),
     extra:extra||null,only:extra?['fu']:null,live:extra?null:function(vals){o.get();o.apply(vals,false,null);o.rerender();},done:function(vals,info){o.apply(vals,!!extra,info);o.rerender();}});
 }
 /* ══ 人体図の部位（2026-11-29）══
@@ -34577,7 +34584,7 @@ function kujoModal(idx,log,K){
     +(cur&&list.indexOf(cur)<0?'<option selected>'+esc(cur)+'</option>':'')+'</select>';};
   var tm=function(id,val){return '<input id="'+id+'"'+(!val||/^\d{2}:\d{2}$/.test(val)?' type="time"':'')+' value="'+v(val)+'" style="max-width:120px;">';};
   m.innerHTML='<div class="modal" style="width:720px;"><h2>保護者対応の記録</h2>'
-    +'<div style="display:flex;justify-content:flex-end;margin:-8px 0 10px;"><button type="button" class="btn btn-sm btn-primary" id="kj_voice">'+ic('mic')+'話して記録する</button></div>'
+    +((AIV&&AIV.o.owner===m)?'':'<div style="display:flex;justify-content:flex-end;margin:-8px 0 10px;"><button type="button" class="btn btn-sm btn-primary" id="kj_voice">'+ic('mic')+'話して記録する</button></div>')
     +lockBarHtml(r)
     +'<div data-vbox="1"></div>'
     +aiVoiceDraftHtml('kujo',miss,kjDraft)
@@ -34615,7 +34622,7 @@ function kujoModal(idx,log,K){
       +'<button class="btn lk-skip" id="kj_cancel">キャンセル</button>'
       +'<button class="btn btn-primary" id="kj_save">保存</button></div></div>';
   $('#kj_cancel').onclick=kjTryClose;
-  $('#kj_voice').onclick=function(){kjCollect();aiVoiceStart(VO,null);};
+  if($('#kj_voice'))$('#kj_voice').onclick=function(){kjCollect();aiVoiceStart(VO,null);kjRender();};
   $('#kj_way').onchange=function(){$('#kj_wayother').style.display=$('#kj_way').value==='その他'?'':'none';};
   $('#kj_child').onchange=function(){var c=hyChildFind(kids,$('#kj_child').value);if(c&&c.klass)$('#kj_cls').value=c.klass;};
   m.querySelectorAll('[data-kjpol]').forEach(function(b){b.onclick=function(){$('#kj_policy').value=b.getAttribute('data-kjpol');};});
@@ -34647,6 +34654,8 @@ function kujoModal(idx,log,K){
   if(AIV&&AIV.o.owner===m)aiVoicePaint();
   }
   kjRender();
+  /* ★新しい記録は、開いたらすぐ質問の枠を出す（「話して記録する」を押さなくてよい・2026-11-30 安田さんのご指摘）。マイクは「話す」を押してから */
+  if(isNew)setTimeout(function(){if(document.body.contains(m)){aiVoiceStart(VO,null,{quiet:true});kjRender();}},0);
 }
 /* ══ 散歩・園外活動／プール・水遊びの記録（2026-09-26 安田さんのご判断「足らないものは全部入れて」）══════
    国の散歩計画表（参考例）・川口市・大阪市・板橋区の散歩の記録、大阪市・名古屋市・川崎市・福岡市のプール管理日誌にある欄。
