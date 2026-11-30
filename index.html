@@ -18329,6 +18329,8 @@ var EN_DICT={
   'この日誌の記録者は誰ですか？':'Who is writing this diary?','保健':'Health',
   '話した内容を記録に入れました':'What you said has been put into the record','内容を確かめて、違うところは直してください。':'Check it and fix anything that is wrong.',
   '答えかけの内容があります。移ると消えます。移りますか？':'You have an answer you have not sent yet. Leaving will discard it. Leave anyway?',
+  /* 検食簿（2026-11-30） */
+  '今日の献立を教えてください。おやつなど、ほかに検食した食事があれば一緒にどうぞ。休園日や給食なしの日は、そう答えてください。':'What is on today\'s menu? Include snacks or other meals you tasted. If the school is closed or there is no school meal today, say so.','検食した時刻と、子どもが食べる（配膳の）時刻を教えてください。':'What time did you taste it, and what time will the children eat (serving time)?','味付け・固さ・分量・鮮度・色や盛り付けはどうでしたか？異物や異味異臭、加熱の問題はありましたか？問題なければ「すべて問題なし」と答えてください。':'How were the seasoning, texture, portion, freshness, colour and presentation? Any foreign objects, odd taste or smell, or cooking problems? If all was fine, say "no problems".','よくなかったところは、どう手直し・作り直しをしましたか？':'How did you fix or remake the parts that were not right?','提供した数と、食べ具合を教えてください。まだ分からなければ「とばす」を押してください。':'How many meals were served, and how well did the children eat? If you do not know yet, press "Skip".','保存食は採取しましたか？':'Did you keep a preserved food sample?','検食したのは誰ですか？':'Who did the tasting?','評価':'Rating','不適当だったときの対応':'Action when not right','検食者':'Taster',
   /* 安全点検（2026-11-30） */
   '点検して、問題があった場所や項目はありますか？なければ「すべて問題なし」と答えてください。':'Did you find a problem anywhere in the check? If not, say "no problems".','要対応の項目は、どんな異常でしたか？どう直したか（直す予定か）も教えてください。':'What was wrong with the items that need action, and how did you fix them (or how will you)?','点検したのは誰ですか？':'Who did the check?','要対応の項目':'Items that need action','異常の内容と直したこと':'What was wrong and what was done',
   '話して記録する':'Record by talking','質問に答えるだけで、記録の欄に入ります。1つずつ手で入れる必要はありません。':'Just answer the questions and the record fills itself in. No need to fill each field by hand.',
@@ -32149,6 +32151,46 @@ function edKenshoku(){
   var KS_F=[{k:'meals',l:'検食の内容',deep:true},{k:'none',l:'検食なしの理由'},{k:'by',l:'検食者'},{k:'hozon',l:'保存食'},{k:'allergy',l:'アレルギー対応食',deep:true},{k:'chori',l:'調理室の衛生点検',deep:true}];
   var _snap=lockSnap(d,KS_F);
   var boss=(typeof isBoss==='function')?isBoss():true;
+  /* ── 話して記録する（2026-11-30 安田さんのご依頼）。決まりは recVoiceWire の頭 ── */
+  var ksBase=null;
+  function ksAllOf(f){return d.meals.length>0&&d.meals.every(f);}
+  function ksVals(){
+    var M=d.meals||[];
+    return {none:d.none||'',menu:ksAllOf(function(m){return !!m.menu;})?M.map(function(m){return m.menu;}).join(' / '):'',
+      time:ksAllOf(function(m){return !!m.time;})?'済':'',serve:ksAllOf(function(m){return !!m.serve;})?'済':'',
+      rate:ksAllOf(function(m){return KS_RATE.every(function(x){return (m.r||{})[x[0]];})&&KS_EISEI.every(function(x){return (m.e||{})[x[0]];});})?'済':'',
+      bad:M.some(ksBad),fix:M.some(function(m){return ksBad(m)&&!m.fix;})?'':'済',
+      count:M.map(function(m){return m.count||'';}).join(''),eat:M.map(function(m){return m.eat||'';}).join(''),
+      /* 検食者は選ぶ欄（職・氏名）に無い名前なら空と見る（自動で入る名前は「職・氏名」の形でないので、画面は「選択」のまま） */
+      hozon:d.hozon?'した':'',by:(DB.staff||[]).some(function(st){return (st.role?st.role+'　':'')+st.name===d.by;})?d.by:'',_raw:JSON.stringify({none:d.none||'',meals:M,hozon:!!d.hozon,by:d.by||''})};
+  }
+  /* 声の答えを入れて残す。始めたときのようす（ksBase）に、食事ごとの値を重ねる（種類が同じ食事へ。種類が無ければいちばん上の食事へ） */
+  function ksApply(f,add,info){
+    if(!ksBase)ksBase=JSON.parse(ksVals()._raw);
+    if(f.none&&KS_NONE.indexOf(f.none)>-1)d.none=f.none;
+    else if(Array.isArray(f.meals)&&f.meals.length){
+      d.none='';d.meals=JSON.parse(JSON.stringify(ksBase.meals||[]));
+      f.meals.forEach(function(x){
+        if(!x)return;
+        var t=x.kind?d.meals.filter(function(m){return m.kind===x.kind;})[0]:d.meals[0];
+        if(!t){t={kind:(KS_KINDS.indexOf(x.kind)>-1?x.kind:'昼食'),r:{},e:{}};d.meals.push(t);}
+        t.r=t.r||{};t.e=t.e||{};
+        ['menu','time','serve','count','eat','note','fix'].forEach(function(k){if(aiVoiceHas(x[k]))t[k]=String(x[k]);});
+        KS_RATE.forEach(function(r){if(r[2].indexOf(x[r[0]])>-1)t.r[r[0]]=x[r[0]];});
+        KS_EISEI.forEach(function(r){if(r[2].indexOf(x[r[0]])>-1)t.e[r[0]]=x[r[0]];});
+      });
+    }
+    if(f.hozon==='した')d.hozon=true;else if(f.hozon==='していない')d.hozon=false;
+    /* 検食者は「職・氏名」の選ぶ欄。職員の名前に合わせ、当たらない名前は入れない */
+    if(f.by){var nm=cmpStaffMatch(f.by),st=(DB.staff||[]).filter(function(x){return x.name===nm;})[0];if(st)d.by=(st.role?st.role+'　':'')+st.name;}
+    if(info){var inf=recVoiceInfo(VO);inf.draft={local:info.local,err:info.err,saved:true};}
+    save();
+  }
+  var VO={kind:'kenshoku',key:recDate,m:$('#recBody'),can:!isLocked(d)||lockCanEdit(d),get:ksVals,apply:ksApply,rerender:function(){edKenshoku();},
+    begin:function(){ksBase=JSON.parse(ksVals()._raw);},
+    restore:function(f){var o={};try{o=JSON.parse(f._raw||'{}');}catch(e){}d.none=o.none||'';d.meals=o.meals||[];d.hozon=!!o.hozon;d.by=o.by||'';save();edKenshoku();},
+    firstMissEl:function(){var mi=aiVoiceMissing('kenshoku',ksVals())[0],b=$('#recBody'),sel={menu:'[data-ksmenu]',time:'[data-kstime]',serve:'[data-ksserve]',rate:'[data-ksv]',fix:'[data-ksfix]'}[mi];
+      return mi==='by'?$('#ksBy'):(sel?b.querySelector(sel):null);}};
   var last7='';for(var i=6;i>=0;i--){var dt=iso(addDays(-i)),hd=data[dt];var has=hd&&(hd.none||(hd.meals||[]).some(function(m){return m&&m.time;}));
     last7+='<span class="tag" style="'+(has?'background:#EAF3DE;color:#27500A;':'')+'">'+dt.slice(5).replace('-','/')+(has?' ✓':' —')+'</span> ';}
   function chips(mi,grp,key,opts,cur,good){
@@ -32183,6 +32225,7 @@ function edKenshoku(){
   $('#recBody').innerHTML=lockBarHtml(d)+'<div class="card">'+recHead('検食簿',
       '<input type="date" id="ksDate" value="'+esc(recDate)+'" style="width:160px;"><button class="btn btn-sm" id="ksPrint">'+ic('printer')+'1か月分を印刷</button><button class="btn btn-sm" id="ksPrint2">'+ic('printer')+'給食の記録を印刷</button>')
     +'<div class="muted" style="margin:-6px 0 12px;font-size:12.5px;line-height:1.8;">子どもが食べる前に、園長（不在のときは園長が指名した職員）が食べて確かめ、結果を残します。喫食の30分前までが目安です。</div>'
+    +recVoiceHTML(VO)
     +'<div class="chips" style="margin:0 0 12px;"><span class="chip'+(d.none?'':' on')+'" data-ksnone="">検食した</span>'
       +KS_NONE.map(function(x){return '<span class="chip'+(d.none===x?' on':'')+'" data-ksnone="'+esc(x)+'">'+esc(x)+'</span>';}).join('')+'</div>'
     +(d.none?'<div class="muted" style="font-size:12.5px;">この日は「'+esc(d.none)+'」として残します。</div>':mealsHTML
@@ -32232,6 +32275,9 @@ function edKenshoku(){
   $('#ksPrint').onclick=function(){var mo=recDate.slice(0,7);printDoc('検食簿（'+(+mo.split('-')[1])+'月）',kenshokuMonthBody(mo));};
   lockBarWire(body,d,save,edKenshoku);
   lockDisable(body,d);
+  /* まだ検食を書いていない日を開いたら、質問の枠を出す */
+  var hd0=data[recDate];
+  recVoiceWire(VO,!hd0||(!hd0.none&&!(hd0.meals||[]).some(function(m){return m&&(m.time||m.menu);})));
 }
 /* ══ 給食の記録（2026-11-13 安田さん「その順番で進めて」・監査の和集合 #36・#19・#40）══
    新しい画面は作らず、検食簿の同じ日の記録に足す（rec_検食簿 の d）。
@@ -32352,7 +32398,8 @@ function edSafety(){
     if(!d.notes)d.notes={};
     var all=sfVis.length>0&&sfVis.every(function(x){return !!d.items[x.i];}),ng=sfVis.filter(function(x){return d.items[x.i]==='ng';});
     return {result:all?(ng.length?'要対応あり':'すべて良'):'',ng:ng.map(function(x){return {i:String(x.i),note:d.notes[x.i]||''};}),
-      ngNote:ng.some(function(x){return !String(d.notes[x.i]||'').replace(/\s/g,'');})?'':'済',memo:d.memo||'',by:d.by||'',
+      /* 点検者は選ぶ欄に無い名前なら空と見る（画面は「選択」のまま） */
+      ngNote:ng.some(function(x){return !String(d.notes[x.i]||'').replace(/\s/g,'');})?'':'済',memo:d.memo||'',by:(DB.staff||[]).some(function(st){return st.name===d.by;})?d.by:'',
       _raw:JSON.stringify({items:d.items,notes:d.notes,memo:d.memo||'',by:d.by||''})};
   }
   /* 声の答えを入れて残す。始めたときのようす（sfBase）に、答えから分かった結果を重ねる（答えるたびに同じ形で入れ直すので、言い直しも効く） */
@@ -33172,7 +33219,19 @@ var AIV_QS={
   safety:[
     {id:'result',keys:['result'],q:'点検して、問題があった場所や項目はありますか？なければ「すべて問題なし」と答えてください。'},
     {id:'ngnote',keys:['ngNote'],q:'要対応の項目は、どんな異常でしたか？どう直したか（直す予定か）も教えてください。'},
-    {id:'by',keys:['by'],q:'点検したのは誰ですか？'}]
+    {id:'by',keys:['by'],q:'点検したのは誰ですか？'}],
+  /* ★検食簿（2026-11-30 安田さんのご依頼）。1日にいくつも食事があるので、1つの答えで昼食とおやつを両方言ってよい（食事の種類で分ける）。
+     評価は9つあるので1つずつは聞かず「問題なければ『すべて問題なし』」。よくなかったときだけ手直しを聞く。
+     提供した数・食べ具合・保存食は空のときだけ聞く（足りないには数えない）。検食者は職員の「職・氏名」に合わせる。
+     休園日・給食なしの日と答えたら、ほかは聞かない。アレルギー対応食・調理室の衛生点検・園で足した項目は声では聞かない（画面で入れる） */
+  kenshoku:[
+    {id:'menu',keys:['none','menu'],q:'今日の献立を教えてください。おやつなど、ほかに検食した食事があれば一緒にどうぞ。休園日や給食なしの日は、そう答えてください。'},
+    {id:'time',keys:['time','serve'],q:'検食した時刻と、子どもが食べる（配膳の）時刻を教えてください。'},
+    {id:'rate',keys:['rate'],q:'味付け・固さ・分量・鮮度・色や盛り付けはどうでしたか？異物や異味異臭、加熱の問題はありましたか？問題なければ「すべて問題なし」と答えてください。'},
+    {id:'fix',keys:['fix'],q:'よくなかったところは、どう手直し・作り直しをしましたか？'},
+    {id:'eat',keys:['count','eat'],q:'提供した数と、食べ具合を教えてください。まだ分からなければ「とばす」を押してください。',ask:function(v){return !v.none&&!aiVoiceHas(v.count)&&!aiVoiceHas(v.eat);}},
+    {id:'hozon',keys:['hozon'],q:'保存食は採取しましたか？',ask:function(v){return !v.none&&v.hozon!=='した';}},
+    {id:'by',keys:['by'],q:'検食したのは誰ですか？'}]
 };
 /* 散歩・プールで、帰ってからの記録まで聞くか：その日が来ている（今日か前の日）か、実際の時刻をもう話したとき */
 function aiVoiceLogRec(v){
@@ -33199,6 +33258,9 @@ var AIV_LABELS={
   nippo:{klass:'クラス',aim:'本日のねらい',actual:'活動内容',books:'使った絵本や玩具',diary:'クラスの様子・エピソード',review:'評価・反省',
     event:'行事',hoken:'保健',early:'早退',note:'引き継ぎ・特記事項',by:'記録者'},
   /* ngNote は「要対応の項目にすべて内容が書いてあるか」（画面で数える）。ngNoteText は SI につながらないときの答え */
+  /* menu〜rate・fix は「すべての食事に入っているか」（画面で数える）。meals は SI が返す食事ごとの値 */
+  kenshoku:{none:'検食なしの理由',meals:'食事',menu:'献立名',time:'検食した時刻',serve:'喫食（配膳）の時刻',rate:'評価',fix:'不適当だったときの対応',
+    count:'提供した数',eat:'食べ具合',hozon:'保存食',by:'検食者'},
   safety:{result:'点検の結果',ng:'要対応の項目',ngNote:'異常の内容と直したこと',ngNoteText:'異常の内容と直したこと',memo:'メモ',by:'点検者'}
 };
 /* まだ入っていない欄（サーバの recvoice.js missingOf と同じ決まり。直すときは両方）
@@ -33207,6 +33269,10 @@ function aiVoiceMissing(kind,v){
   var has=function(k){return aiVoiceHas(v[k]);},need;
   /* 保育日誌：ねらい・活動内容・様子・評価・記録者（園が外した欄は数えない）。絵本・行事・保健・早退・引き継ぎは無い日もあるので数えない */
   if(kind==='safety')return ['result','ngNote','by'].filter(function(k){return !has(k);});
+  /* 検食簿：休園日・給食なしなら何も要らない。手直しは、よくなかった食事があるときだけ（v.bad） */
+  if(kind==='kenshoku'){if(has('none'))return [];
+    need=['menu','time','serve','rate'];if(v.bad)need.push('fix');need.push('by');
+    return need.filter(function(k){return !has(k);});}
   if(kind==='nippo'){
     need=['aim','actual','diary','review','by'].filter(function(k){return !((k==='aim'&&!recOn('npo:aim'))||(k==='review'&&!recOn('npo:review')));});
     return need.filter(function(k){return !has(k);});
@@ -33357,6 +33423,8 @@ function aiVoiceLocal(kind,q,a){
     else f.noSI={memo:a};
     return f;}
   if(kind==='safety'&&q.id==='ngnote'){f.noSI={ngNoteText:a};return f;}
+  /* 検食簿：SI につながらないときは、いちばん上の食事に入れる */
+  if(kind==='kenshoku'){f.noSI=aiVoiceKsLocal(q,a,t);return f;}
   if(q.id==='when'){c=aiVoiceDate(t);s=aiVoiceTime(t);if(c)f.date=c;if(s)f.time=s;return f;}
   if(q.id==='who'||q.id==='person'){
     c=aiVoiceKidIn(t);if(c){f.child=childFullName(c);if(c.klass)f.klass=c.klass;}
@@ -33395,6 +33463,20 @@ function aiVoiceTimes(t){
     if(h<=23&&mi<=59)out.push(pad(h)+':'+pad(mi));
   }
   return out;
+}
+/* 検食簿で SI につながらないとき。休園日・給食なし／献立／時刻（2つ目は配膳）／「問題なし」ならよい側／数と食べ具合／保存食／検食者 */
+function aiVoiceKsLocal(q,a,t){
+  var m={},ts;
+  if(q.id==='menu'){if(/休園|休み/.test(t))return {none:'休園日'};if(/給食なし|給食が無|給食がな|お弁当|弁当/.test(t))return {none:'給食なし（お弁当・外部の食事のみ）'};m.menu=a;}
+  else if(q.id==='time'){ts=aiVoiceTimes(t);if(ts[0])m.time=ts[0];if(ts[1])m.serve=ts[1];}
+  else if(q.id==='rate'){
+    if(/問題(は)?(なし|無し|ない|ありません)|すべて(良|よ)|大丈夫/.test(t)&&!/けど|が、|ただ/.test(t))KS_RATE.concat(KS_EISEI).forEach(function(x){m[x[0]]=x[3]||(x[2][0]==='特によい'?'良い':x[2][0]);});
+    else m.note=a;}
+  else if(q.id==='fix')m.fix=a;
+  else if(q.id==='eat'){var n=/(\d{1,3})\s*(食|人|名|個)?/.exec(t);if(n)m.count=n[1];m.eat=/残し|残っ|少な/.test(t)?'残しが多い':/よく|完食|おかわり|全部/.test(t)?'よく食べた':/ふつう|普通/.test(t)?'ふつう':'';if(!m.eat)delete m.eat;}
+  else if(q.id==='hozon')return {hozon:/してない|していない|しなかった|取ってない|いいえ|まだ/.test(t)?'していない':'した'};
+  else if(q.id==='by'){var st=aiVoiceStaffIn(t);return {by:st[0]||a};}
+  return {meals:[m]};
 }
 /* 「なし」「特にない」だけの答えか */
 function aiVoiceNone(t){return /^(なし|無し|特になし|特にない|特にありません|ないです|ありません|ない|いません|いない)[。．\s]*$/.test(String(t||'').replace(/^\s+|\s+$/g,''));}
@@ -33537,6 +33619,10 @@ function aiVoiceMerge(f,onlyEmpty){
     if(!Object.prototype.hasOwnProperty.call(f,k))continue;
     if(k==='parts'){(f.parts||[]).forEach(function(p){if(!AIV.parts.some(function(x){return x.name===p.name&&x.side===p.side;}))AIV.parts.push(p);});continue;}
     if(f[k]===''||f[k]==null)continue;
+    /* 検食簿の食事（SI につながらないとき）：前の答えで入った1つ目の食事の空の欄に重ねる */
+    if(k==='meals'&&onlyEmpty&&Array.isArray(AIV.vals.meals)&&AIV.vals.meals.length&&Array.isArray(f.meals)&&f.meals[0]){
+      var m0=aiVoiceCopy(AIV.vals.meals[0]),z;for(z in f.meals[0]){if(Object.prototype.hasOwnProperty.call(f.meals[0],z)&&!aiVoiceHas(m0[z]))m0[z]=f.meals[0][z];}
+      AIV.vals.meals=[m0].concat(AIV.vals.meals.slice(1));if(AIV.last.indexOf(k)<0)AIV.last.push(k);continue;}
     /* 空の並び（職員・出来事）は「入った」にしない。ふだんの計画から入っていた職員を空で上書きしないため */
     if(Array.isArray(f[k])&&!f[k].length)continue;
     if(onlyEmpty&&aiVoiceHas(v[k]))continue;
