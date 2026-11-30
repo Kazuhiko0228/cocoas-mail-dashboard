@@ -33257,29 +33257,48 @@ function aiVoiceRecStart(o){
   var SR=aiVoiceSR(),ta=document.getElementById(o.ta),st=document.getElementById(o.st);
   if(!SR){if(st)st.textContent='この端末では声で入れられません。文字で入れてください。';if(ta)ta.focus();return null;}
   try{if(window.speechSynthesis)window.speechSynthesis.cancel();}catch(e){}
-  var rec=new SR(),base0=ta?String(ta.value||'').replace(/\s+$/,''):'',fin='';
-  rec.lang='ja-JP';rec.interimResults=true;rec.continuous=!!o.continuous;rec.maxAlternatives=1;
-  rec.onresult=function(e){
-    var it='',i;fin='';
-    for(i=0;i<e.results.length;i++){if(e.results[i].isFinal)fin+=e.results[i][0].transcript;else it+=e.results[i][0].transcript;}
-    var t=document.getElementById(o.ta);if(t){t.value=(base0?base0+' ':'')+fin+it;if(o.onText)o.onText(t.value);}
-  };
-  rec.onerror=function(e){
-    var s=document.getElementById(o.st),c=e&&e.error;
-    if(s)s.textContent=(c==='not-allowed'||c==='service-not-allowed')?'マイクが使えません。ブラウザの設定でマイクを許可するか、文字で入れてください。'
-      :(c==='no-speech')?'声が聞き取れませんでした。もう一度「話す」を押すか、文字で入れてください。'
-      :(c==='aborted')?'':'声を文字にできませんでした。文字で入れてください。';
-  };
-  rec.onend=function(){if(o.onEnd)o.onEnd(fin);};
-  try{rec.start();}catch(e){if(st)st.textContent='声を聞き始められませんでした。文字で入れてください。';return null;}
-  return rec;
+  /* ★はじめは、話し終えて少し黙るとブラウザが聞くのをやめ、ボタンが「話す」に戻っていた（2026-11-30 安田さんのご指摘
+     「もう一度押すまでそのまま」）。o.keep のときは、先生が止めるまで聞き直し続ける。
+     返すのは止め役（stop・abort）。onEnd は先生が止めたときだけ、それまでに話した文をまとめて渡す */
+  var ctl={stopped:false,cur:null,
+    stop:function(){ctl.stopped=true;try{if(ctl.cur)ctl.cur.stop();}catch(e){}},
+    abort:function(){ctl.stopped=true;try{if(ctl.cur)ctl.cur.abort();}catch(e){}}};
+  var finAll='',fatal=false;
+  function one(){
+    var t0=document.getElementById(o.ta);
+    var rec=new SR(),base0=t0?String(t0.value||'').replace(/\s+$/,''):'',fin='';
+    rec.lang='ja-JP';rec.interimResults=true;rec.continuous=!!(o.continuous||o.keep);rec.maxAlternatives=1;
+    rec.onresult=function(e){
+      var it='',i;fin='';
+      for(i=0;i<e.results.length;i++){if(e.results[i].isFinal)fin+=e.results[i][0].transcript;else it+=e.results[i][0].transcript;}
+      var t=document.getElementById(o.ta);if(t){t.value=(base0?base0+' ':'')+fin+it;if(o.onText)o.onText(t.value);}
+    };
+    rec.onerror=function(e){
+      var s=document.getElementById(o.st),c=e&&e.error;
+      if(c==='not-allowed'||c==='service-not-allowed'||c==='audio-capture'){fatal=true;ctl.stopped=true;}
+      if(o.keep&&!fatal&&(c==='no-speech'||c==='aborted'||c==='network'))return;
+      if(s)s.textContent=(c==='not-allowed'||c==='service-not-allowed')?'マイクが使えません。ブラウザの設定でマイクを許可するか、文字で入れてください。'
+        :(c==='no-speech')?'声が聞き取れませんでした。もう一度「話す」を押すか、文字で入れてください。'
+        :(c==='aborted')?'':'声を文字にできませんでした。文字で入れてください。';
+    };
+    rec.onend=function(){
+      finAll+=fin;
+      if(o.keep&&!ctl.stopped){setTimeout(function(){if(!ctl.stopped){try{ctl.cur=one();}catch(e){ctl.stopped=true;if(o.onEnd)o.onEnd(finAll);}}},150);return;}
+      if(o.onEnd)o.onEnd(finAll);
+    };
+    rec.start();
+    return rec;
+  }
+  try{ctl.cur=one();}catch(e){if(st)st.textContent='声を聞き始められませんでした。文字で入れてください。';return null;}
+  return ctl;
 }
 function aiVoiceListen(){
   if(!AIV)return;
   var q=AIV.cur;
   if(AIV.rec){try{AIV.rec.stop();}catch(e){}return;}
-  AIV.rec=aiVoiceRecStart({ta:'aivA',st:'aivSt',onText:function(v){if(AIV)AIV.draft=v;},onEnd:function(fin){
-    if(!AIV)return;
+  var me=AIV.rec=aiVoiceRecStart({ta:'aivA',st:'aivSt',keep:true,onText:function(v){if(AIV)AIV.draft=v;},onEnd:function(fin){
+    /* 「次へ」「とばす」で止めたとき（AIV.rec をもう外したあと）は何もしない */
+    if(!AIV||AIV.rec!==me)return;
     AIV.rec=null;aiVoiceMicPaint();
     if(AIV.cur===q&&AIV.auto&&fin.replace(/\s/g,''))aiVoiceSubmit();
   }});
@@ -33297,6 +33316,8 @@ function aiVoiceMerge(f,onlyEmpty){
     AIV.vals[k]=f[k];
   }
 }
+/* 答えるたびに、いまの値を下の欄へ入れる（窓を描き直す。声の枠は aiVoiceNext が描き直す） */
+function aiVoiceLive(){if(AIV&&AIV.o.live){try{AIV.o.live(AIV.vals);}catch(e){}}}
 function aiVoiceSubmit(){
   if(!AIV||AIV.busy)return;
   var q=AIV.cur,ta=$('#aivA');if(!q||!ta)return;
@@ -33310,9 +33331,11 @@ function aiVoiceSubmit(){
     /* 追加の質問への答えは、その欄の後ろに書き足す（前に書いた文を SI に書き換えさせない） */
     var cur=String(aiVoiceVals()[q.keys[0]]||'').replace(/\s+$/,'');
     AIV.vals[q.keys[0]]=cur?cur+'\n'+a:a;AIV.last=[q.keys[0]];
-    aiVoiceNext();return;
+    aiVoiceLive();aiVoiceNext();return;
   }
-  aiVoiceAsk(false,function(f){if(f)aiVoiceMerge(f);aiVoiceMerge(lf,true);aiVoiceNext();});
+  /* ★はじめは答えを手元にためるだけで、下の欄に入るのは最後の「下書きにする」のときだった（2026-11-30 安田さんのご指摘
+     「時刻とかが入ったら下の枠に反映される？」）。答えるたびに下の欄へ入れる */
+  aiVoiceAsk(false,function(f){if(f)aiVoiceMerge(f);aiVoiceMerge(lf,true);aiVoiceLive();aiVoiceNext();});
 }
 /* 欄の値を SI に読み取らせる。final のときは、追加の質問と候補（再発防止策・保護者へのフォロー）も */
 function aiVoiceAsk(final,cb){
@@ -33444,7 +33467,7 @@ function aiVoiceWire(o){
 /* 声の質問を始める（「声で記録する」・「追加で質問に答える」・提案の「この質問に答える」） */
 function aiVoiceStart(o,extra){
   aiVoiceOpen({kind:o.kind,owner:o.m,box:function(){return o.m.querySelector('[data-vbox]');},get:o.get,ignore:extra?null:o.ignore(),
-    extra:extra||null,only:extra?['fu']:null,done:function(vals,info){o.apply(vals,!!extra,info);o.rerender();}});
+    extra:extra||null,only:extra?['fu']:null,live:extra?null:function(vals){o.get();o.apply(vals,false,null);o.rerender();},done:function(vals,info){o.apply(vals,!!extra,info);o.rerender();}});
 }
 /* ══ 人体図の部位（2026-11-29）══
    声の答え「右ひざ」「左手の甲と額」から、人体図に印を付ける。名前はサーバの recvoice.js PARTS と同じ（直すときは両方）。
@@ -33620,7 +33643,7 @@ function cmpStop(){
 function cmpListen(){
   if(!CMPV)return;
   if(CMPV.rec){try{CMPV.rec.stop();}catch(e){}return;}
-  CMPV.rec=aiVoiceRecStart({ta:'cmvA',st:'cmvSt',continuous:true,onText:function(v){if(CMPV)CMPV.draft=v;},onEnd:function(){if(!CMPV)return;CMPV.rec=null;cmpMicPaint();}});
+  CMPV.rec=aiVoiceRecStart({ta:'cmvA',st:'cmvSt',keep:true,onText:function(v){if(CMPV)CMPV.draft=v;},onEnd:function(){if(!CMPV)return;CMPV.rec=null;cmpMicPaint();}});
   cmpMicPaint();
 }
 function cmpMicPaint(){
