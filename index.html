@@ -4622,6 +4622,40 @@ var AUDIT_CATS=[
     {key:'jizen',opt:1,name:'立入調査の事前調書（自治体の質問票）',place:'',when:'運営中',sys:'docs',note:'立入調査の前に自治体から届く質問票です。書いたものを書類格納に置きます。'}
   ]}
 ];
+/* ══ 紙で保管している書類は「そろえた」のチェックだけで済ませる（2026-12-01 安田さん・Remi さん）══
+   監査の当日に見せる書類のうち、保険の証書・契約書・研修の修了証・病院に書いてもらう書類などは、園にもう紙でそろっている。
+   システムに入れ直させず、そろえたことに印を付けるだけで「済」にする。取り込みたい園は、これまでどおり取り込める（任意）。
+   parts があるものは、中身ごとにチェックを付ける（全部そろうと済、一部なら対応中）。
+   ★国の基準で記録が要るもの（出席簿・午睡・安全点検など、毎日システムで付けるもの）は対象にしない */
+(function(){try{var st=document.createElement('style');st.textContent='.aupaper{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;margin:0;font-weight:500;color:var(--tx);}.aupaper input{width:18px;height:18px;margin:0;accent-color:#5128C8;}.aupparts{display:flex;flex-wrap:wrap;gap:6px 16px;margin:6px 0 2px;}';document.head.appendChild(st);}catch(e){}})();
+var AUDIT_PAPER={
+  keiyaku:{parts:['利用契約書','重要事項説明書・しおり','料金表']},
+  keiyaku_sign:{},
+  kid_kenshin:{note:'病院・園医に書いてもらった健康診断票を、園児ごとに保管していればチェックだけで済みます。'},
+  kid_kyoka:{parts:['登園許可証（医師の意見書）','登園届'],note:'感染症にかかった子の登園許可証・登園届は、医院などで書いてもらうものです。保管していればチェックだけで済みます。'},
+  seikatsu:{note:'お医者さんに書いてもらう用紙です。アレルギーのある園児の分を保管していればチェックだけで済みます。'},
+  sanpo_rec:{parts:['園外保育のマニュアル','散歩マップ','園外保育の記録'],note:'散歩・園外活動の記録をシステムで付けている場合は「園外保育の記録」にチェックを入れてください。'},
+  sanpo_map:{},
+  shobo:{parts:['消防計画（防火管理者の選任届）','消火・避難訓練の計画と実施記録']},
+  baisho:{parts:['賠償責任保険の証書','傷害保険などそのほかの保険の証書']},
+  kinkyu_b:{},
+  roudou_shorui:{parts:['雇用契約書・労働条件通知書','履歴書','派遣契約書（派遣の職員がいる場合）']},
+  shikaku:{},
+  kenshin:{note:'採用時と年1回の健康診断の写しを保管していればチェックだけで済みます。'},
+  kenshu:{parts:['研修の記録','救命処置にかかる訓練の実施記録'],note:'救命処置の訓練は、市役所を通して申し込む講習や、消防署の人が園に来て行う訓練などです。実施した記録・受講の控えがあればチェックを入れます。'},
+  shuryo:{note:'外部の研修（救命講習など）の修了証を保管していればチェックだけで済みます。'},
+  shugyo:{parts:['就業規則','職員の誓約書（個人情報の取扱い）']},
+  chingin:{},
+  heimenzu:{},
+  ryokin:{}
+};
+function auditPaperOf(it){return (it&&AUDIT_PAPER[it.key])||null;}
+/* 中身ごとのチェック（年度ごと）。auditStatus の同じ年度の中に「鍵@p」で持つ */
+function auditPartsGet(k,fy){var o=auditYearMap(fy==null?curFY():fy),a=o[k+'@p'];return Array.isArray(a)?a:[];}
+function auditPartsSet(k,arr,fy){
+  var y=String(fy==null?curFY():fy),a=DB.auditStatus||{},o=auditYearMap(y);
+  o[k+'@p']=arr;a[y]=o;DB.auditStatus=a;
+}
 var SYS_PAGE={reqnav:'提出書類ナビ',dbs:'こども性暴力防止',feed:'保護者連絡・連絡帳',billing:'請求書発行',contacts:'生徒情報',roster:'生徒情報',facility:'施設管理',bouka:'研修・訓練',staff:'職員管理',curriculum:'カリキュラム',settings:'設定',records:'日常記録',carerec:'保育記録',drill:'避難訓練',shift:'シフト表',docs:'書類格納'};
 
 /* generic store helpers */
@@ -6472,7 +6506,7 @@ function auditPlaceSet(k,v){var p=auditPlaces();if(v)p[k]=v;else p[k]='';stSet('
 function auditYearMap(fy){var a=DB.auditStatus||{},o=a[String(fy)];return (o&&typeof o==='object')?o:{};}
 function auditState(fy){
   var st=auditYearMap(fy==null?curFY():fy),out={};
-  auditItemsFlat().forEach(function(it){out[it.key]=st[it.key]||(it.sys?'対応中':'未');});
+  auditItemsFlat().forEach(function(it){out[it.key]=st[it.key]||((it.sys&&!AUDIT_PAPER[it.key])?'対応中':'未');});
   return out;
 }
 function auditSet(k,v,fy){
@@ -13306,6 +13340,8 @@ function renderMenu(){
    先生が毎日つかう画面から順に埋めています。
    園長・管理者だけが使う画面（監査・請求・営業）は、まだ入れていません。 */
 var EN_DICT={
+'重要事項説明書・しおり':'Important-matters statement / guide','料金表':'Fee table','登園届':'Return-to-school notice','園外保育のマニュアル':'Outing manual','散歩マップ':'Walk map','園外保育の記録':'Outing records','消防計画（防火管理者の選任届）':'Fire plan (fire-prevention manager notice)','消火・避難訓練の計画と実施記録':'Fire/evacuation drill plans and records','賠償責任保険の証書':'Liability insurance certificate','傷害保険などそのほかの保険の証書':'Other insurance certificates (accident, etc.)','雇用契約書・労働条件通知書':'Employment contracts / working conditions','派遣契約書（派遣の職員がいる場合）':'Dispatch contracts (if any dispatched staff)','研修の記録':'Training records','救命処置にかかる訓練の実施記録':'Life-saving training records','職員の誓約書（個人情報の取扱い）':'Staff pledges (personal information)','病院・園医に書いてもらった健康診断票を、園児ごとに保管していればチェックだけで済みます。':'If you keep each child’s health check form written by the doctor, just tick it.','感染症にかかった子の登園許可証・登園届は、医院などで書いてもらうものです。保管していればチェックだけで済みます。':'Return-to-school certificates and notices after infectious illness are written by clinics. If you keep them, just tick it.','お医者さんに書いてもらう用紙です。アレルギーのある園児の分を保管していればチェックだけで済みます。':'This form is written by a doctor. If you keep one for each child with allergies, just tick it.','散歩・園外活動の記録をシステムで付けている場合は「園外保育の記録」にチェックを入れてください。':'If you record walks and outings in the system, tick “Outing records”.','採用時と年1回の健康診断の写しを保管していればチェックだけで済みます。':'If you keep copies of health checks at hiring and once a year, just tick it.','救命処置の訓練は、市役所を通して申し込む講習や、消防署の人が園に来て行う訓練などです。実施した記録・受講の控えがあればチェックを入れます。':'Life-saving training includes courses booked through the city office and training given at the school by the fire department. Tick it if you have the records.','外部の研修（救命講習など）の修了証を保管していればチェックだけで済みます。':'If you keep certificates from outside training (such as life-saving courses), just tick it.',
+'そろえた':'Ready','そろった':'All ready','取り込む（任意）':'Upload (optional)','紙でそろっていれば、チェックを入れるだけで済みます。システムに入れる必要はありません。':'If you have it on paper, just tick it. You do not need to enter it in the system.',
 /* 未来WA の登録用QR（2026-12-01） */
 '未来WA の登録用QR（ご家庭ごと）':'Mirai WA registration QR (per family)',
 '登録用QRは、園の管理者・マネージャーが出せます。':'Registration QR codes can be issued by school admins and managers.',
@@ -30512,6 +30548,36 @@ function auditWrapWatch(){
   if(sec&&sec.style.display!=='none'&&typeof renderAudit==='function')renderAudit();
 }
 window.addEventListener('resize',auditWrapWatch);
+/* 紙の書類の左の欄：中身が1つなら「そろえた」1つ、複数なら進み具合 */
+function auditPaperCell(it,cur,fy){
+  var pp=auditPaperOf(it),parts=pp.parts||[];
+  if(!parts.length)return '<label class="aupaper"><input type="checkbox" data-aupaper="'+esc(it.key)+'"'+(cur==='済'?' checked':'')+'> そろえた</label>';
+  var n=auditPartsGet(it.key,fy).length;
+  var col=cur==='済'?'#27500A':(n?'#854F0B':'#A32D2D');
+  return '<div style="font-size:12.5px;font-weight:700;color:'+col+';">'+(cur==='済'?'そろった':n+' / '+parts.length)+'</div>';
+}
+/* 紙の書類の説明と、中身ごとのチェック */
+function auditPaperBody(it,fy){
+  var pp=auditPaperOf(it),parts=pp.parts||[],got=auditPartsGet(it.key,fy);
+  var h='<div class="row-sub" style="color:#5F5E5A;">'+esc(pp.note||'紙でそろっていれば、チェックを入れるだけで済みます。システムに入れる必要はありません。')+'</div>';
+  if(parts.length){
+    h+='<div class="aupparts">'+parts.map(function(t,i){
+      return '<label class="aupaper"><input type="checkbox" data-aupart="'+esc(it.key)+'" data-i="'+i+'"'+(got.indexOf(i)>-1?' checked':'')+'> '+esc(t)+'</label>';
+    }).join('')+'</div>';
+  }
+  return h;
+}
+function auditPaperWire(s,fy){
+  s.querySelectorAll('[data-aupaper]').forEach(function(cb){cb.onchange=function(){
+    auditSet(cb.getAttribute('data-aupaper'),cb.checked?'済':'未',fy);renderAudit();};});
+  s.querySelectorAll('[data-aupart]').forEach(function(cb){cb.onchange=function(){
+    var k=cb.getAttribute('data-aupart'),i=+cb.getAttribute('data-i'),got=auditPartsGet(k,fy).slice(),j=got.indexOf(i);
+    if(cb.checked&&j<0)got.push(i);if(!cb.checked&&j>-1)got.splice(j,1);
+    var n=(AUDIT_PAPER[k].parts||[]).length;
+    auditPartsSet(k,got,fy);
+    auditSet(k,got.length>=n?'済':(got.length?'対応中':'未'),fy);
+    renderAudit();};});
+}
 function renderAudit(){
   try{auWrapLast=window.matchMedia('(max-width:1024px)').matches;}catch(e){auWrapLast=false;}
   var s=$('section[data-page="audit"]');
@@ -30583,16 +30649,22 @@ function renderAudit(){
          austack は、せまい画面だけ1件ずつ上下に並べ替えて文章を折り返す。 */
       return '<div class="card" style="margin-bottom:14px;"><h3>'+c.cat+'</h3><table class="austack"><tbody>'+
       _its.map(function(it){var cur=stt[it.key];var opt=['未','対応中','済'].map(function(o){return '<option'+(o===cur?' selected':'')+'>'+o+'</option>';}).join('');var wc=it.when==='年度前'?'background:#E6F1FB;color:#123E6B':'background:#FAEEDA;color:#854F0B';return '<tr>'+
-        '<td style="width:110px;"><select data-st="'+esc(it.key)+'" style="background:'+STO[cur].bg+';color:'+STO[cur].fg+';font-weight:500;">'+opt+'</select></td>'+
+        (auditPaperOf(it)?'<td style="width:110px;">'+auditPaperCell(it,cur,fy)+'</td>'
+          :'<td style="width:110px;"><select data-st="'+esc(it.key)+'" style="background:'+STO[cur].bg+';color:'+STO[cur].fg+';font-weight:500;">'+opt+'</select></td>')+
         '<td><div class="row-name">'+it.name+auditPlanTag(it)+'</div>'
-        +auditFromHTML(it)+auditWhereHTML(it)
-        +(it.note?'<div class="row-sub" style="color:#5F5E5A;">'+esc(it.note)+'</div>':'')
+        /* 紙で保管する書類は「入れる場所」を出さない（入れなくてよいため） */
+        +auditFromHTML(it)+(auditPaperOf(it)?'':auditWhereHTML(it))
+        +(auditPaperOf(it)?auditPaperBody(it,fy)
+          :(it.note?'<div class="row-sub" style="color:#5F5E5A;">'+esc(it.note)+'</div>':''))
         /* ★保管先の欄は、入れた文字の長さに関わらず 179px のままだった。
            園での置き場所は「入園者名簿・月間名簿・退園者ファイル」のように長いので、
            30件のうち9件が右はしで切れ、続きを読む手段がどこにもなかった
            （広い画面でも6件切れていた）。欄を、その行の残りいっぱいまで広げる。 */
         +'<div class="row-sub aupl" style="display:flex;align-items:center;gap:3px;"><span>'+(auditPlaceOf(it)?'保管：':'')+'</span>'+auPlaceHTML(it)+'</div>'
-        +(function(){var di=auditDataInfo(it.key,fy);return di?'<div class="row-sub" style="color:#0B5F8F;">システム内データ：'+esc(di)+'</div>':'';})()
+        +(function(){var di=auditDataInfo(it.key,fy);
+          /* 紙で保管する書類は、取り込んだものがあるときだけ出す（「未格納」は出さない） */
+          if(di&&auditPaperOf(it)&&/未格納|0件|まだ/.test(di))return '';
+          return di?'<div class="row-sub" style="color:#0B5F8F;">システム内データ：'+esc(di)+'</div>':'';})()
         +auditLineHtml(it.key,fy)+'</td>'+
         '<td style="width:80px;"><span class="pill" style="'+wc+'">'+it.when+'</span></td>'+
         /* ★書類格納の書類は「書類格納 →」で別の画面へ飛ばしていた。その書類の枠を探し直す手間になるので、
@@ -30618,6 +30690,7 @@ function renderAudit(){
   s.querySelectorAll('[data-aukind]').forEach(function(b){b.onclick=function(){auditKindF=b.getAttribute('data-aukind');renderAudit();};});
   s.querySelectorAll('[data-auwhen]').forEach(function(b){b.onclick=function(){auditWhenF=b.getAttribute('data-auwhen');renderAudit();};});
   s.querySelectorAll('[data-auph]').forEach(function(b){b.onclick=function(){auditPhF=b.getAttribute('data-auph');renderAudit();};});
+  auditPaperWire(s,fy);
   s.querySelectorAll('[data-st]').forEach(function(sl){
     /* 戻せるように、変える前の値を覚えておく */
     sl.setAttribute('data-was',sl.value);
@@ -39508,7 +39581,8 @@ function auditDocCell(key){
     +'<input type="file" data-audoc="'+esc(key)+'" accept="'+DOC_ACCEPT+'" style="display:none;"></label>';};
   return '<td style="width:150px;text-align:right;"><div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end;">'
     +(f?'<button class="btn btn-sm" data-audocopen="'+esc(key)+'">'+ic('folder')+'ひらく</button>'+pick('差し替え',' btn-ghost')
-       :pick(ic('folder')+'ファイルを選んで格納',' btn-primary'))
+       /* 紙で保管する書類（AUDIT_PAPER）は、取り込みは任意。目立つ紫のボタンにしない */
+       :(AUDIT_PAPER[key]?pick(ic('folder')+'取り込む（任意）',' btn-ghost'):pick(ic('folder')+'ファイルを選んで格納',' btn-primary')))
     +'</div></td>';
 }
 function auditDocWire(s,rerender){
