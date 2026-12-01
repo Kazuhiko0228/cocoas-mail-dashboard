@@ -13369,6 +13369,7 @@ function renderMenu(){
    先生が毎日つかう画面から順に埋めています。
    園長・管理者だけが使う画面（監査・請求・営業）は、まだ入れていません。 */
 var EN_DICT={
+'医師に書いてもらう用紙を印刷':'Print the form for the doctor','名前を空けて印刷':'Print with name blank','国の様式の全項目に、自治体の様式でよくある欄を足した用紙です。保護者に渡して、医師に書いてもらいます。':'This form has every item of the national form plus fields that municipal forms often ask for. Give it to the parent to have the doctor fill it in.',
 '安全点検に、園の場所・項目を足す':'Add your own areas and items to the safety check','点検する項目':'Item to check','＋ 新しい場所…':'+ New area…','ひな形の場所をもとに、新しい場所を作る':'Create a new area from a template area','もとにする場所':'Template area','新しい場所の名前':'New area name','写して作る':'Copy and create','外す':'Remove','まだ足していません。':'Nothing added yet.','園の部屋（保育室（プレ）・玄関など）ごとに点検する項目を足せます。足した項目は毎日の安全点検と、印刷する月間表・記入用紙に出ます。前の日の記録はずれません。':'You can add items to check for each room (e.g., Pre classroom, entrance). Added items appear in the daily safety check and in the printed monthly sheet and blank form. Past records are not affected.','例：「保育室」の項目をそのまま写して「保育室（キンダー）」を作る。写したあと、項目は1つずつ外せます。':'Example: copy the “Classroom” items to create “Classroom (Kinder)”. You can remove items one by one afterwards.',
 '重要事項説明書・しおり':'Important-matters statement / guide','料金表':'Fee table','登園届':'Return-to-school notice','園外保育のマニュアル':'Outing manual','散歩マップ':'Walk map','園外保育の記録':'Outing records','消防計画（防火管理者の選任届）':'Fire plan (fire-prevention manager notice)','消火・避難訓練の計画と実施記録':'Fire/evacuation drill plans and records','賠償責任保険の証書':'Liability insurance certificate','傷害保険などそのほかの保険の証書':'Other insurance certificates (accident, etc.)','雇用契約書・労働条件通知書':'Employment contracts / working conditions','派遣契約書（派遣の職員がいる場合）':'Dispatch contracts (if any dispatched staff)','研修の記録':'Training records','救命処置にかかる訓練の実施記録':'Life-saving training records','職員の誓約書（個人情報の取扱い）':'Staff pledges (personal information)','病院・園医に書いてもらった健康診断票を、園児ごとに保管していればチェックだけで済みます。':'If you keep each child’s health check form written by the doctor, just tick it.','感染症にかかった子の登園許可証・登園届は、医院などで書いてもらうものです。保管していればチェックだけで済みます。':'Return-to-school certificates and notices after infectious illness are written by clinics. If you keep them, just tick it.','お医者さんに書いてもらう用紙です。アレルギーのある園児の分を保管していればチェックだけで済みます。':'This form is written by a doctor. If you keep one for each child with allergies, just tick it.','散歩・園外活動の記録をシステムで付けている場合は「園外保育の記録」にチェックを入れてください。':'If you record walks and outings in the system, tick “Outing records”.','採用時と年1回の健康診断の写しを保管していればチェックだけで済みます。':'If you keep copies of health checks at hiring and once a year, just tick it.','救命処置の訓練は、市役所を通して申し込む講習や、消防署の人が園に来て行う訓練などです。実施した記録・受講の控えがあればチェックを入れます。':'Life-saving training includes courses booked through the city office and training given at the school by the fire department. Tick it if you have the records.','外部の研修（救命講習など）の修了証を保管していればチェックだけで済みます。':'If you keep certificates from outside training (such as life-saving courses), just tick it.',
 'そろえた':'Ready','そろった':'All ready','取り込む（任意）':'Upload (optional)','紙でそろっていれば、チェックを入れるだけで済みます。システムに入れる必要はありません。':'If you have it on paper, just tick it. You do not need to enter it in the system.',
@@ -30578,6 +30579,104 @@ function auditWrapWatch(){
   if(sec&&sec.style.display!=='none'&&typeof renderAudit==='function')renderAudit();
 }
 window.addEventListener('resize',auditWrapWatch);
+/* ══ アレルギー疾患 生活管理指導表（医師に書いてもらう用紙）══════════════
+   2026-12-01 安田さん「市のテンプレをテンプレ（網羅したもの）化して入れられるように」
+   「テンプレを作っておいて、それを医師が書くイメージ。医師にテンプレを作らせるとお金がかかることがあるから」。
+   国の「保育所におけるアレルギー対応ガイドライン（2019年改訂版）」の生活管理指導表の項目をすべて入れ、
+   自治体の様式によくある欄（提出日・園名とクラス・今回の提出の種類・除去の見直しの予定・保護者が書く家庭での対応と緊急連絡先）を足した。
+   園は名前・生年月日・クラスだけ入れて印刷し、保護者を通して医師に書いてもらう。書いてもらった紙は園で保管し、監査対応はチェックで済む。
+   ★医師が書く欄は、園が先に埋めない（診断にあたる内容を園が書かない） */
+function alfBoxes(arr){return arr.map(function(t){return '<span style="display:inline-block;margin-right:12px;">☐ '+esc(t)+'</span>';}).join('');}
+function alfRow(head,body,h){return '<tr><th style="width:26%;text-align:left;vertical-align:top;font-size:9.5px;background:#F3F1EE;">'+head+'</th><td style="font-size:9.5px;line-height:1.85;'+(h?'height:'+h+'px;':'')+'">'+body+'</td></tr>';}
+function alfLine(w){return '<span style="display:inline-block;border-bottom:1px solid #333;min-width:'+(w||120)+'px;">&nbsp;</span>';}
+function alfSec(t){return '<div style="font-size:11.5px;font-weight:700;margin:9px 0 3px;border-left:4px solid #333;padding-left:6px;">'+t+'</div>';}
+function allergyFormBody(c){
+  var nm=c?esc(childFullName(c)):'',dob=c&&c.dob?esc(fmtY(c.dob)):'',kl=c?esc(c.klass||''):'',school=esc(schoolNameFixed()||'');
+  var th=function(t,w){return '<th style="'+(w?'width:'+w+';':'')+'font-size:9.5px;background:#F3F1EE;">'+t+'</th>';};
+  var td=function(t,cs){return '<td'+(cs?' colspan="'+cs+'"':'')+' style="font-size:10px;">'+t+'</td>';};
+  var head='<table class="blankform"><tbody>'
+    +'<tr>'+th('名前','12%')+td(nm||'&nbsp;')+th('性別','8%')+td('☐ 男　☐ 女')+th('生年月日','11%')+td(dob||'　　年　　月　　日')+'</tr>'
+    +'<tr>'+th('園名')+td(school||'&nbsp;')+th('クラス')+td(kl||'&nbsp;')+th('提出日')+td('　　年　　月　　日')+'</tr>'
+    +'<tr>'+th('今回の提出')+td(alfBoxes(['はじめて','前回から変更あり','変更なし（継続）','除去の解除']),5)+'</tr>'
+    +'</tbody></table>';
+  var doctor='<table class="blankform" style="margin-top:6px;"><tbody>'
+    +'<tr>'+th('記載日','12%')+td('　　年　　月　　日')+th('医師名','12%')+td(alfLine(150))+'</tr>'
+    +'<tr>'+th('医療機関名')+td(alfLine(170))+th('電話')+td(alfLine(130))+'</tr>'
+    +'</tbody></table>';
+  var foods=['1. 鶏卵','2. 牛乳・乳製品','3. 小麦','4. ソバ','5. ピーナッツ','6. 大豆','7. ゴマ','8. ナッツ類（すべて・クルミ・カシューナッツ・アーモンド・その他）','9. 甲殻類（すべて・エビ・カニ）','10. 軟体類・貝類（すべて・イカ・タコ・ホタテ・アサリ）','11. 魚卵（すべて・イクラ・タラコ）','12. 魚類（すべて・サバ・サケ・その他）','13. 肉類（鶏肉・牛肉・豚肉）','14. 果物類（キウイ・バナナ・その他）','15. その他（　　　　　　　）'];
+  var p1=head
+    +alfSec('食物アレルギー（☐ あり　☐ なし）・アナフィラキシー（☐ あり　☐ なし）')
+    +'<table class="blankform"><tbody>'
+    +alfRow('A 食物アレルギーの病型',alfBoxes(['食物アレルギーの関与する乳児アトピー性皮膚炎','即時型','その他（新生児・乳児消化管アレルギー・口腔アレルギー症候群・食物依存性運動誘発アナフィラキシー・その他：　　　　）']))
+    +alfRow('B アナフィラキシーの病型',alfBoxes(['食物（原因：　　　　　　）','その他（医薬品・食物依存性運動誘発アナフィラキシー・ラテックスアレルギー・昆虫・動物のフケや毛）']))
+    +alfRow('C 原因食品・除去の根拠<div style="font-weight:400;margin-top:3px;">当てはまる食品に印を付け、《 》に除去の根拠の番号を書く<br>①明らかな症状の既往 ②食物負荷試験陽性 ③IgE抗体等検査結果陽性 ④未摂取</div>',
+        foods.map(function(f){return '<div>☐ '+esc(f)+'　《　　　》</div>';}).join(''))
+    +alfRow('D 緊急時に備えた処方薬',alfBoxes(['内服薬（抗ヒスタミン薬・ステロイド薬）','アドレナリン自己注射薬「エピペン®0.15mg」','その他（　　　　　　）']))
+    +'</tbody></table>'
+    +alfSec('保育所での生活上の留意点（食物アレルギー）')
+    +'<table class="blankform"><tbody>'
+    +alfRow('A 給食・離乳食',alfBoxes(['管理不要','管理必要（管理内容は C・E 欄）']))
+    +alfRow('B アレルギー用調整粉乳',alfBoxes(['不要','必要（ミルフィーHP・ニューMA-1・MA-mi・ペプディエット・エレメンタルフォーミュラ・その他：　　　　）']))
+    +alfRow('C 除去食品で摂取不可能なもの<div style="font-weight:400;">病型・治療の C 欄で除去の印が付いた場合に、摂取が不可能なものに印</div>',alfBoxes(['鶏卵：卵殻カルシウム','牛乳・乳製品：乳糖・乳清焼成カルシウム','小麦：醤油・酢・麦茶','大豆：大豆油・醤油・味噌','ゴマ：ゴマ油','魚類：かつおだし・いりこだし・魚醤','肉類：エキス']))
+    +alfRow('D 食物・食材を扱う活動',alfBoxes(['管理不要','保護者と相談し決定']))
+    +alfRow('E 特記事項<div style="font-weight:400;">その他に特別な配慮や管理が必要な事項（除去の見直しの予定・食物負荷試験の予定など）</div>','',54)
+    +'</tbody></table>'
+    +alfSec('気管支ぜん息（☐ あり　☐ なし）')
+    +'<table class="blankform"><tbody>'
+    +alfRow('A 症状のコントロール状態',alfBoxes(['良好','比較的良好','不良']))
+    +alfRow('B 長期管理薬（短期追加治療薬を含む）',alfBoxes(['ステロイド吸入薬（剤形：　　　投与量（日）：　　　）','ロイコトリエン受容体拮抗薬','DSCG吸入薬','ベータ刺激薬（内服・貼付薬）','その他（　　　　）']))
+    +alfRow('C 発作時の対応',alfBoxes(['ベータ刺激薬吸入','ベータ刺激薬内服','その他（　　　　）']))
+    +alfRow('保育所での生活上の留意点','<div>A 寝具：'+alfBoxes(['管理不要','防ダニシーツ等の使用','その他の管理が必要（　　　）'])+'</div>'
+      +'<div>B 動物との接触：'+alfBoxes(['管理不要','動物への反応が強いため不可（動物名：　　　）','飼育活動等の制限（　　　）'])+'</div>'
+      +'<div>C 外遊び・運動に対する配慮：'+alfBoxes(['管理不要','管理必要（管理内容：　　　）'])+'</div>'
+      +'<div>D 特記事項：</div>',90)
+    +'</tbody></table>'
+    +doctor;
+  var p2='<div style="page-break-before:always;"></div>'
+    +'<div style="font-size:10px;margin-bottom:4px;">名前：'+(nm||alfLine(150))+'　　生年月日：'+(dob||'　　年　　月　　日')+'</div>'
+    +alfSec('アトピー性皮膚炎（☐ あり　☐ なし）')
+    +'<table class="blankform"><tbody>'
+    +alfRow('A 重症度のめやす（厚生労働科学研究班）',alfBoxes(['軽症：面積に関わらず、軽度の皮疹のみ見られる','中等症：強い炎症を伴う皮疹が体表面積の10%未満に見られる','重症：強い炎症を伴う皮疹が体表面積の10%以上、30%未満に見られる','最重症：強い炎症を伴う皮疹が体表面積の30%以上に見られる']))
+    +alfRow('B-1 常用する外用薬',alfBoxes(['ステロイド軟膏','タクロリムス軟膏（プロトピック®）','保湿剤','その他（　　　　）']))
+    +alfRow('B-2 常用する内服薬',alfBoxes(['抗ヒスタミン薬','その他（　　　　）']))
+    +alfRow('C 食物アレルギーの合併',alfBoxes(['あり','なし']))
+    +alfRow('保育所での生活上の留意点','<div>A プール・水遊び及び長時間の紫外線下での活動：'+alfBoxes(['管理不要','管理必要（　　　）'])+'</div>'
+      +'<div>B 動物との接触：'+alfBoxes(['管理不要','動物への反応が強いため不可（動物名：　　　）','飼育活動等の制限（　　　）'])+'</div>'
+      +'<div>C 発汗後：'+alfBoxes(['管理不要','管理必要（管理内容：　　　）','夏季シャワー浴（施設で可能な場合）'])+'</div>'
+      +'<div>D 特記事項：</div>',90)
+    +'</tbody></table>'
+    +alfSec('アレルギー性結膜炎（☐ あり　☐ なし）')
+    +'<table class="blankform"><tbody>'
+    +alfRow('A 病型',alfBoxes(['通年性アレルギー性結膜炎','季節性アレルギー性結膜炎（花粉症）','春季カタル','アトピー性角結膜炎','その他（　　　　）']))
+    +alfRow('B 治療',alfBoxes(['抗アレルギー点眼薬','ステロイド点眼薬','免疫抑制点眼薬','その他（　　　　）']))
+    +alfRow('保育所での生活上の留意点','<div>A プール指導：'+alfBoxes(['管理不要','管理必要（管理内容：　　　）','プールへの入水不可'])+'</div>'
+      +'<div>B 屋外活動：'+alfBoxes(['管理不要','管理必要（管理内容：　　　）'])+'</div><div>C 特記事項：</div>',70)
+    +'</tbody></table>'
+    +alfSec('アレルギー性鼻炎（☐ あり　☐ なし）')
+    +'<table class="blankform"><tbody>'
+    +alfRow('A 病型',alfBoxes(['通年性アレルギー性鼻炎','季節性アレルギー性鼻炎（花粉症）'])+'<div>主な症状の時期：'+alfBoxes(['春','夏','秋','冬'])+'</div>')
+    +alfRow('B 治療',alfBoxes(['抗ヒスタミン薬・抗アレルギー薬（内服）','鼻噴霧用ステロイド薬','舌下免疫療法','その他（　　　　）']))
+    +alfRow('保育所での生活上の留意点','<div>A 屋外活動：'+alfBoxes(['管理不要','管理必要（管理内容：　　　）'])+'</div><div>B 特記事項：</div>',60)
+    +'</tbody></table>'
+    +doctor
+    +alfSec('保護者が書く欄')
+    +'<table class="blankform"><tbody>'
+    +alfRow('家庭での対応・園に伝えたいこと','',54)
+    +alfRow('緊急連絡先','<div>保護者：'+alfLine(120)+'　電話：'+alfLine(140)+'</div><div>連絡医療機関：'+alfLine(140)+'　電話：'+alfLine(140)+'</div>')
+    +alfRow('同意','●保育所における日常の取り組み及び緊急時の対応に活用するため、本表に記載された内容を保育所の職員及び消防機関・医療機関等と共有することに同意します。<div style="margin-top:6px;">保護者名：'+alfLine(170)+'　　　年　　月　　日</div>')
+    +'</tbody></table>'
+    +'<div style="font-size:9px;margin-top:6px;line-height:1.7;">※ 原則として年に1回、内容を見直して提出してください。除去をやめるときも、医師の確認のうえ提出してください。<br>※ この用紙は、国の「保育所におけるアレルギー対応ガイドライン（2019年改訂版）」の生活管理指導表の項目に、自治体の様式でよく求められる欄を足したものです。</div>';
+  return p1+p2;
+}
+function allergyFormPrint(c){
+  /* 国の様式と同じ A4 縦（印刷のあとは元の横向きに戻す。日案の印刷と同じやり方） */
+  var pg=document.getElementById('psfPage');
+  if(!pg){pg=document.createElement('style');pg.id='psfPage';document.head.appendChild(pg);}
+  pg.textContent='@page{size:A4 portrait;margin:9mm;}@media print{html,body{background:#fff!important;}#printArea .alf td,#printArea .alf th{text-align:left!important;padding:3px 5px!important;}#printArea .alf{font-size:9.5px;}}';
+  var off=function(){var x=document.getElementById('psfPage');if(x)x.textContent='';window.removeEventListener('afterprint',off);};
+  window.addEventListener('afterprint',off);
+  printDoc('保育所におけるアレルギー疾患生活管理指導表','<div class="alf">'+allergyFormBody(c||null)+'</div>');
+}
 /* 紙の書類の左の欄：中身が1つなら「そろえた」1つ、複数なら進み具合 */
 function auditPaperCell(it,cur,fy){
   var pp=auditPaperOf(it),parts=pp.parts||[];
@@ -30595,9 +30694,18 @@ function auditPaperBody(it,fy){
       return '<label class="aupaper"><input type="checkbox" data-aupart="'+esc(it.key)+'" data-i="'+i+'"'+(got.indexOf(i)>-1?' checked':'')+'> '+esc(t)+'</label>';
     }).join('')+'</div>';
   }
+  if(it.key==='seikatsu'){
+    h+='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;">'
+      +'<select id="alfKid" style="width:auto;max-width:240px;font-size:12.5px;"><option value="">名前を空けて印刷</option>'
+      +enrolled().map(function(c){return '<option value="'+esc(c.id)+'">'+esc(childFullName(c))+'（'+esc(c.klass||'')+'）</option>';}).join('')+'</select>'
+      +'<button class="btn btn-sm" id="alfPrint">'+ic('printer')+'医師に書いてもらう用紙を印刷</button></div>'
+      +'<div class="row-sub" style="color:#5F5E5A;">国の様式の全項目に、自治体の様式でよくある欄を足した用紙です。保護者に渡して、医師に書いてもらいます。</div>';
+  }
   return h;
 }
 function auditPaperWire(s,fy){
+  var ap=s.querySelector('#alfPrint');
+  if(ap)ap.onclick=function(){var v=(s.querySelector('#alfKid')||{}).value,c=v?enrolled().filter(function(k){return String(k.id)===String(v);})[0]:null;allergyFormPrint(c);};
   s.querySelectorAll('[data-aupaper]').forEach(function(cb){cb.onchange=function(){
     auditSet(cb.getAttribute('data-aupaper'),cb.checked?'済':'未',fy);renderAudit();};});
   s.querySelectorAll('[data-aupart]').forEach(function(cb){cb.onchange=function(){
