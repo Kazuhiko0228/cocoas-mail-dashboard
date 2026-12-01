@@ -4844,6 +4844,35 @@ function recTabOn(t){return recOn('tab:'+t);}
 /* 外した項目に付ける印。要素ごと隠す（中の入力欄は残るので、保存の処理はそのまま動く） */
 function rfHide(k){return recOn(k)?'':' hidden';}
 function safetyFlat(){var a=[];SAFETY_GROUPS.forEach(function(g){g.items.forEach(function(it){a.push({loc:g.loc,item:it});});});return a;}
+/* ══ 園で足した場所・項目（2026-12-01 安田さん・Remi さん「安全点検票はテンプレ化して、園側で追加できるように」「場所も項目も足せる」）══
+   保育室（プレ）・保育室（キンダー）・玄関のように、園の部屋ごとに項目を持てる。
+   ★記録は「上から何番目か」（0,1,2…）で残っているので、園で足した項目は別の印（"o"＋番号）で残す。前の日の結果はずれない。
+   safetyOwn = {locs:['保育室（プレ）',…], items:[{id:'o1',loc:'保育室（プレ）',t:'…'}], seq:1}
+   場所は、ひな形と同じ名前ならその場所の下に、新しい名前なら表のいちばん上に並べる（園の紙の表は部屋から始まることが多いため） */
+function safetyOwn(){var o=stGet('safetyOwn',null);if(!o||typeof o!=='object')o={};if(!Array.isArray(o.locs))o.locs=[];if(!Array.isArray(o.items))o.items=[];if(!o.seq)o.seq=1;return o;}
+function safetyOwnSet(o){stSet('safetyOwn',o);}
+/* 表に出す行（隠した項目は入れない）。k は記録の鍵（ひな形は番号、園の項目は "o…"） */
+function safetyList(withHidden){
+  var hd=withHidden?[]:safetyHidden(),own=safetyOwn(),out=[],defLocs={};
+  SAFETY_GROUPS.forEach(function(g){defLocs[g.loc]=1;});
+  var ownOf=function(loc){return own.items.filter(function(x){return x&&x.loc===loc&&x.t&&!x.off;});};
+  own.locs.forEach(function(loc){if(defLocs[loc])return;ownOf(loc).forEach(function(x){out.push({k:x.id,loc:loc,it:x.t,own:1});});});
+  var n=0;
+  SAFETY_GROUPS.forEach(function(g){
+    g.items.forEach(function(it){var k=String(n);n++;if(hd.indexOf(it)<0)out.push({k:k,loc:g.loc,it:it});});
+    ownOf(g.loc).forEach(function(x){out.push({k:x.id,loc:g.loc,it:x.t,own:1});});
+  });
+  return out;
+}
+/* 記録の鍵 → 項目（消した園の項目も、前の記録を読めるように残っていれば引く） */
+function safetyItemOf(k){
+  k=String(k);
+  if(/^\d+$/.test(k)){var f=safetyFlat()[+k];return f?{loc:f.loc,it:f.item}:null;}
+  var x=safetyOwn().items.filter(function(y){return y&&y.id===k;})[0];
+  return x?{loc:x.loc,it:x.t}:null;
+}
+/* 場所ごとにまとめる（並びは safetyList のまま） */
+function safetyGroupsShown(){var gs=[],last=null;safetyList().forEach(function(x){if(!last||last.loc!==x.loc){last={loc:x.loc,rows:[]};gs.push(last);}last.rows.push(x);});return gs;}
 var SYMPTOMS=[
   {cat:'鼻水',opts:['透明(さら)','透明(ねば)','黄色','緑色']},
   {cat:'咳',opts:['空咳','痰からみ']},
@@ -13340,6 +13369,7 @@ function renderMenu(){
    先生が毎日つかう画面から順に埋めています。
    園長・管理者だけが使う画面（監査・請求・営業）は、まだ入れていません。 */
 var EN_DICT={
+'安全点検に、園の場所・項目を足す':'Add your own areas and items to the safety check','点検する項目':'Item to check','＋ 新しい場所…':'+ New area…','ひな形の場所をもとに、新しい場所を作る':'Create a new area from a template area','もとにする場所':'Template area','新しい場所の名前':'New area name','写して作る':'Copy and create','外す':'Remove','まだ足していません。':'Nothing added yet.','園の部屋（保育室（プレ）・玄関など）ごとに点検する項目を足せます。足した項目は毎日の安全点検と、印刷する月間表・記入用紙に出ます。前の日の記録はずれません。':'You can add items to check for each room (e.g., Pre classroom, entrance). Added items appear in the daily safety check and in the printed monthly sheet and blank form. Past records are not affected.','例：「保育室」の項目をそのまま写して「保育室（キンダー）」を作る。写したあと、項目は1つずつ外せます。':'Example: copy the “Classroom” items to create “Classroom (Kinder)”. You can remove items one by one afterwards.',
 '重要事項説明書・しおり':'Important-matters statement / guide','料金表':'Fee table','登園届':'Return-to-school notice','園外保育のマニュアル':'Outing manual','散歩マップ':'Walk map','園外保育の記録':'Outing records','消防計画（防火管理者の選任届）':'Fire plan (fire-prevention manager notice)','消火・避難訓練の計画と実施記録':'Fire/evacuation drill plans and records','賠償責任保険の証書':'Liability insurance certificate','傷害保険などそのほかの保険の証書':'Other insurance certificates (accident, etc.)','雇用契約書・労働条件通知書':'Employment contracts / working conditions','派遣契約書（派遣の職員がいる場合）':'Dispatch contracts (if any dispatched staff)','研修の記録':'Training records','救命処置にかかる訓練の実施記録':'Life-saving training records','職員の誓約書（個人情報の取扱い）':'Staff pledges (personal information)','病院・園医に書いてもらった健康診断票を、園児ごとに保管していればチェックだけで済みます。':'If you keep each child’s health check form written by the doctor, just tick it.','感染症にかかった子の登園許可証・登園届は、医院などで書いてもらうものです。保管していればチェックだけで済みます。':'Return-to-school certificates and notices after infectious illness are written by clinics. If you keep them, just tick it.','お医者さんに書いてもらう用紙です。アレルギーのある園児の分を保管していればチェックだけで済みます。':'This form is written by a doctor. If you keep one for each child with allergies, just tick it.','散歩・園外活動の記録をシステムで付けている場合は「園外保育の記録」にチェックを入れてください。':'If you record walks and outings in the system, tick “Outing records”.','採用時と年1回の健康診断の写しを保管していればチェックだけで済みます。':'If you keep copies of health checks at hiring and once a year, just tick it.','救命処置の訓練は、市役所を通して申し込む講習や、消防署の人が園に来て行う訓練などです。実施した記録・受講の控えがあればチェックを入れます。':'Life-saving training includes courses booked through the city office and training given at the school by the fire department. Tick it if you have the records.','外部の研修（救命講習など）の修了証を保管していればチェックだけで済みます。':'If you keep certificates from outside training (such as life-saving courses), just tick it.',
 'そろえた':'Ready','そろった':'All ready','取り込む（任意）':'Upload (optional)','紙でそろっていれば、チェックを入れるだけで済みます。システムに入れる必要はありません。':'If you have it on paper, just tick it. You do not need to enter it in the system.',
 /* 未来WA の登録用QR（2026-12-01） */
@@ -31338,7 +31368,8 @@ function scanAiRead(type,idx){
     document.querySelectorAll('[data-scanai]').forEach(function(b){b.disabled=false;});
   });
 }
-function scanAiSafetyItems(){var a=[];SAFETY_GROUPS.forEach(function(g){g.items.forEach(function(it){a.push({loc:g.loc,it:it});});});return a;}
+/* 記入用紙と同じ並び。k は記録の鍵（ひな形は番号、園で足した項目は "o…"） */
+function scanAiSafetyItems(){return safetyList().map(function(x){return {loc:x.loc,it:x.it,k:x.k};});}
 /* NO → 園児。印刷した並びで決め、読んだ名前が合わなければ名前で探し直す */
 function scanAiKid(kids,row){
   var byNo=kids[(row.no||0)-1],rn=scanAiNorm(row.name);
@@ -31427,11 +31458,11 @@ function scanAiProposals(form,date,d){
       if(!it){if((r.ok||[]).length||(r.ng||[]).length)warn.push('点検項目「'+(r.text||('上から'+r.item+'行目'))+'」が見つかりませんでした');return;}
       r.item=ix+1;
       [['ok',r.ok],['ng',r.ng]].forEach(function(p){(p[1]||[]).forEach(function(n){
-        var cur=((sall[day(n)]||{}).items||{})[r.item-1]||'';
+        var cur=((sall[day(n)]||{}).items||{})[it.k]||'';
         var lab=function(v){return v==='ok'?'良':v==='ng'?'要対応':v;};
         if(cur===p[0])return;
         P.push({g:(+mon.slice(5))+'月'+n+'日',l:it.loc+'：'+it.it,cur:lab(cur),nx:lab(p[0]),unsure:(r.unsure||[]).indexOf(n)>-1,over:!!cur,on:!cur&&(r.unsure||[]).indexOf(n)<0,
-          ap:function(){srec(n).items[r.item-1]=p[0];}});
+          ap:function(){srec(n).items[it.k]=p[0];}});
       });});
     });
     var byDay={};(d.checkers||[]).forEach(function(ck){var nm=staffS[ck.staff-1];if(!nm||/^＿/.test(nm))return;(byDay[ck.day]=byDay[ck.day]||[]).push(nm);});
@@ -31750,8 +31781,9 @@ function blankFormBody(type,date,qr){
       +'<span style="font-size:10px;">記号：良 ✓／要対応 ✕　※要対応はメモ欄に対応を記入してください</span></div>'
       +'<table class="blankform"><thead><tr><th style="width:64px;font-size:9px;">場所</th><th style="width:180px;font-size:9px;">点検項目</th>'
       +mdays.map(function(x){return '<th style="font-size:8px;padding:2px 1px;">'+x+'</th>';}).join('')+'</tr></thead><tbody>'
-      +SAFETY_GROUPS.map(function(g){return g.items.map(function(it,gi){
-        return '<tr>'+(gi===0?'<td rowspan="'+g.items.length+'" style="font-size:9px;">'+esc(g.loc)+'</td>':'')
+      /* 園で使う項目だけ（隠した項目は刷らない・園で足した場所と項目は刷る）。紙を読み取るときも同じ並び（scanAiSafetyItems） */
+      +safetyGroupsShown().map(function(g){return g.rows.map(function(x,gi){var it=x.it;
+        return '<tr>'+(gi===0?'<td rowspan="'+g.rows.length+'" style="font-size:9px;">'+esc(g.loc)+'</td>':'')
           +'<td style="font-size:9px;">'+esc(it)+'</td>'
           +mdays.map(function(){return '<td style="padding:2px 1px;"></td>';}).join('')+'</tr>';}).join('');}).join('')
       +'</tbody></table>'
@@ -32666,14 +32698,15 @@ function edSafety(){
   var _sfSnap=lockSnap(d,SF_F);
   /* ── 話して記録する（2026-11-30 安田さんのご依頼）。決まりは recVoiceWire の頭 ──
      この園で点検している（隠していない）項目の番号と「場所／項目」を SI に渡し、言われた項目の番号を返してもらう */
-  var sfVis=[];(function(){var n=0,hd=safetyHidden();SAFETY_GROUPS.forEach(function(g){g.items.forEach(function(it){if(hd.indexOf(it)<0)sfVis.push({i:n,loc:g.loc,it:it});n++;});});})();
+  /* i は SI に渡す通し番号（サーバは数字だけ通す）、k は記録の鍵（園で足した項目は "o…"） */
+  var sfVis=safetyList().map(function(x,j){return {i:j,k:x.k,loc:x.loc,it:x.it};});
   var sfBase=null;
   function sfVals(){
     if(!d.notes)d.notes={};
-    var all=sfVis.length>0&&sfVis.every(function(x){return !!d.items[x.i];}),ng=sfVis.filter(function(x){return d.items[x.i]==='ng';});
-    return {result:all?(ng.length?'要対応あり':'すべて良'):'',ng:ng.map(function(x){return {i:String(x.i),note:d.notes[x.i]||''};}),
+    var all=sfVis.length>0&&sfVis.every(function(x){return !!d.items[x.k];}),ng=sfVis.filter(function(x){return d.items[x.k]==='ng';});
+    return {result:all?(ng.length?'要対応あり':'すべて良'):'',ng:ng.map(function(x){return {i:String(x.i),note:d.notes[x.k]||''};}),
       /* 点検者は選ぶ欄に無い名前なら空と見る（画面は「選択」のまま） */
-      ngNote:ng.some(function(x){return !String(d.notes[x.i]||'').replace(/\s/g,'');})?'':'済',memo:d.memo||'',by:(DB.staff||[]).some(function(st){return st.name===d.by;})?d.by:'',
+      ngNote:ng.some(function(x){return !String(d.notes[x.k]||'').replace(/\s/g,'');})?'':'済',memo:d.memo||'',by:(DB.staff||[]).some(function(st){return st.name===d.by;})?d.by:'',
       _raw:JSON.stringify({items:d.items,notes:d.notes,memo:d.memo||'',by:d.by||''})};
   }
   /* 声の答えを入れて残す。始めたときのようす（sfBase）に、答えから分かった結果を重ねる（答えるたびに同じ形で入れ直すので、言い直しも効く） */
@@ -32684,12 +32717,12 @@ function edSafety(){
     if(f.result||ngs.length){
       d.items=JSON.parse(JSON.stringify(sfBase.items||{}));d.notes=JSON.parse(JSON.stringify(sfBase.notes||{}));
       sfVis.forEach(function(x){var e=byI[String(x.i)];
-        if(e){d.items[x.i]='ng';if(e.note)d.notes[x.i]=e.note;}
-        else if(d.items[x.i]!=='ng')d.items[x.i]='ok';});
+        if(e){d.items[x.k]='ng';if(e.note)d.notes[x.k]=e.note;}
+        else if(d.items[x.k]!=='ng')d.items[x.k]='ok';});
     }
     /* SI につながらないときの「異常の内容」：内容の無い要対応が1つならそこへ、いくつもあればメモへ */
-    if(f.ngNoteText){var em=sfVis.filter(function(x){return d.items[x.i]==='ng'&&!String(d.notes[x.i]||'').replace(/\s/g,'');});
-      if(em.length===1)d.notes[em[0].i]=String(f.ngNoteText);else if(em.length>1&&String(d.memo||'').indexOf(f.ngNoteText)<0)d.memo=(d.memo?String(d.memo).replace(/\s+$/,'')+'\n':'')+f.ngNoteText;}
+    if(f.ngNoteText){var em=sfVis.filter(function(x){return d.items[x.k]==='ng'&&!String(d.notes[x.k]||'').replace(/\s/g,'');});
+      if(em.length===1)d.notes[em[0].k]=String(f.ngNoteText);else if(em.length>1&&String(d.memo||'').indexOf(f.ngNoteText)<0)d.memo=(d.memo?String(d.memo).replace(/\s+$/,'')+'\n':'')+f.ngNoteText;}
     if(f.memo)d.memo=(add&&info==null&&d.memo)?String(d.memo).replace(/\s+$/,'')+'\n'+f.memo:String(f.memo);
     if(f.by){var st=cmpStaffMatch(f.by);if(st)d.by=st;}
     if(info){var inf=recVoiceInfo(VO);inf.draft={local:info.local,err:info.err,saved:true};if(info.fu)inf.fu=info.fu;}
@@ -32700,21 +32733,19 @@ function edSafety(){
     restore:function(f){var o={};try{o=JSON.parse(f._raw||'{}');}catch(e){}d.items=o.items||{};d.notes=o.notes||{};d.memo=o.memo||'';d.by=o.by||'';save();edSafety();},
     ctx:function(){return {items:sfVis.map(function(x){return {i:x.i,t:x.loc+'／'+x.it};})};},
     firstMissEl:function(){var mi=aiVoiceMissing('safety',sfVals())[0];
-      if(mi==='result'){var x=sfVis.filter(function(y){return !d.items[y.i];})[0];return x?$('#recBody').querySelector('[data-si="'+x.i+'"]'):null;}
+      if(mi==='result'){var x=sfVis.filter(function(y){return !d.items[y.k];})[0];return x?$('#recBody').querySelector('[data-si="'+x.k+'"]'):null;}
       if(mi==='ngNote')return $('#recBody').querySelector('[data-sn]');
       return mi==='by'?$('#sfBy'):null;}};
   var last7='';for(var i=6;i>=0;i--){var dt=iso(addDays(-i));var has=data[dt];last7+='<span class="tag" style="'+(has?'background:#EAF3DE;color:#27500A;':'')+'">'+dt.slice(5).replace('-','/')+(has?' ✓':' —')+'</span> ';}
   var idx=-1,hid=safetyHidden();
   if(!d.notes)d.notes={};
-  var rows=SAFETY_GROUPS.map(function(g){
-    var shownN=g.items.filter(function(it){return hid.indexOf(it)<0;}).length;
-    return (shownN?'<tr><td colspan="2" style="background:#F1EFE8;font-weight:600;font-size:12.5px;">'+g.loc+'</td></tr>':'')+
-    g.items.map(function(it){idx++;var i=idx,v=d.items[i];
-      /* 園で使わない項目は出さない（設定の「記録で使う項目」で外したもの） */
-      if(hid.indexOf(it)>-1)return '';
+  /* 場所ごとに。園で足した場所・項目も同じ表に並べる（safetyList） */
+  var rows=safetyGroupsShown().map(function(g){
+    return '<tr><td colspan="2" style="background:#F1EFE8;font-weight:600;font-size:12.5px;">'+esc(g.loc)+'</td></tr>'+
+    g.rows.map(function(x){var i=x.k,it=x.it,v=d.items[i];
       /* 要対応のときだけ、異常の内容と直したことを書く欄を出す（自治体の様式の「措置」欄） */
       var note=v==='ng'?'<tr><td colspan="2" style="padding-top:0;"><input data-sn="'+esc(i)+'" value="'+esc(d.notes[i]||'')+'" placeholder="どんな異常か、どう直したか（例：すべり台の手すりのねじのゆるみ → 締め直した）" style="font-size:12.5px;"></td></tr>':'';
-      return '<tr><td>'+it+'</td><td style="text-align:right;white-space:nowrap;width:160px;"><button class="btn btn-sm" data-si="'+esc(i)+'" data-v="ok" style="'+(v==='ok'?'background:#EAF3DE;border-color:#639922;color:#27500A;font-weight:600;':'')+'">良</button> <button class="btn btn-sm" data-si="'+esc(i)+'" data-v="ng" style="'+(v==='ng'?'background:#FCEBEB;border-color:#E24B4A;color:#A32D2D;font-weight:600;':'')+'">要対応</button></td></tr>'+note;}).join('');}).join('');
+      return '<tr><td>'+esc(it)+(x.own?' <span class="tag" style="font-size:10px;">園で追加</span>':'')+'</td><td style="text-align:right;white-space:nowrap;width:160px;"><button class="btn btn-sm" data-si="'+esc(i)+'" data-v="ok" style="'+(v==='ok'?'background:#EAF3DE;border-color:#639922;color:#27500A;font-weight:600;':'')+'">良</button> <button class="btn btn-sm" data-si="'+esc(i)+'" data-v="ng" style="'+(v==='ng'?'background:#FCEBEB;border-color:#E24B4A;color:#A32D2D;font-weight:600;':'')+'">要対応</button></td></tr>'+note;}).join('');}).join('');
   $('#recBody').innerHTML=lockBarHtml(d)+'<div class="card">'+recHead('園施設 安全点検チェック表（毎日）','<input type="date" id="sfDate" value="'+esc(recDate)+'" style="width:160px;"><button class="btn btn-sm btn-primary" id="sfAllOk">'+ic('check')+'すべて「良」にする</button><button class="btn btn-sm" id="sfPrint">'+ic('printer')+'今月分を出力（月間表）</button>'
       /* ★「項目を選ぶ」ボタンはここにあったが、毎日押すものではないので設定の「記録で使う項目」へ移した（2026-09-26） */
       )+
@@ -32736,7 +32767,7 @@ function edSafety(){
   $('#sfMemo').onchange=function(e){d.memo=e.target.value;save();};
   $('#sfBy').onchange=function(e){d.by=e.target.value;save();};
   /* 「すべて良」は、この園で点検している（隠していない）項目だけ */
-  $('#sfAllOk').onclick=function(){var n=0,hd=safetyHidden();SAFETY_GROUPS.forEach(function(g){g.items.forEach(function(it){if(hd.indexOf(it)<0&&d.items[n]!=='ng')d.items[n]='ok';n++;});});save();edSafety();};
+  $('#sfAllOk').onclick=function(){safetyList().forEach(function(x){if(d.items[x.k]!=='ng')d.items[x.k]='ok';});save();edSafety();};
   document.querySelectorAll('[data-sn]').forEach(function(x){x.onchange=function(){d.notes[x.getAttribute('data-sn')]=x.value;save();};});
   if($('#sfApprove'))$('#sfApprove').onclick=function(){var w='';try{w=(currentStaff()||{}).name||'';}catch(e){}
     d.approver=(w||'施設長')+'（'+todayISO().slice(5).replace('-','/')+' '+pad(new Date().getHours())+':'+pad(new Date().getMinutes())+'）';save();edSafety();};
@@ -37395,14 +37426,14 @@ function safetyMonthBody(mo){
   for(dd=1;dd<=dim;dd++)days.push(dd);
   var fi=-1;
   return '<div class="scrollx"><table><thead><tr><th>場所</th><th>安全点検項目</th>'+days.map(function(x){return '<th style="font-size:8px;">'+x+'</th>';}).join('')+'</tr></thead><tbody>'+
-    SAFETY_GROUPS.map(function(g){var hd=safetyHidden(),vis=g.items.filter(function(it){return hd.indexOf(it)<0;}),first=true;
-      return g.items.map(function(it,gi){fi++;var i=fi;if(hd.indexOf(it)>-1)return '';var top=first;first=false;return '<tr>'+(top?'<td rowspan="'+vis.length+'">'+g.loc+'</td>':'')+'<td style="font-size:9px;">'+it+'</td>'+days.map(function(x){var r=data[mo+'-'+pad(x)];var v=(r&&r.items)?r.items[i]:null;return '<td style="font-size:8px;">'+(v==='ok'?'✓':v==='ng'?'✕':'')+'</td>';}).join('')+'</tr>';}).join('');}).join('')+
+    /* 園で足した場所・項目も同じ表に（safetyGroupsShown）。値は記録の鍵（x.k）で引く */
+    safetyGroupsShown().map(function(g){return g.rows.map(function(x,ri){return '<tr>'+(ri===0?'<td rowspan="'+g.rows.length+'">'+esc(g.loc)+'</td>':'')+'<td style="font-size:9px;">'+esc(x.it)+'</td>'+days.map(function(dd2){var r=data[mo+'-'+pad(dd2)];var v=(r&&r.items)?r.items[x.k]:null;return '<td style="font-size:8px;">'+(v==='ok'?'✓':v==='ng'?'✕':'')+'</td>';}).join('')+'</tr>';}).join('');}).join('')+
     '<tr><td colspan="2">点検者サイン</td>'+days.map(function(x){var r=data[mo+'-'+pad(x)];return '<td style="font-size:7px;">'+esc(r&&r.by?r.by:'')+'</td>';}).join('')+'</tr>'+
     '<tr><td colspan="2">施設長の確認</td>'+days.map(function(x){var r=data[mo+'-'+pad(x)];return '<td style="font-size:7px;">'+(r&&r.approver?'済':'')+'</td>';}).join('')+'</tr>'+
     '</tbody></table></div>'
     /* 要対応だった日の「異常の内容と直したこと」 */
     +(function(){var flat=safetyFlat(),L=[];days.forEach(function(x){var k=mo+'-'+pad(x),r=data[k];if(!r||!r.items)return;
-      Object.keys(r.items).forEach(function(i){if(r.items[i]==='ng'&&flat[i])L.push('<tr><td>'+x+'日</td><td>'+esc(flat[i].item)+'</td><td>'+esc((r.notes||{})[i]||'')+'</td></tr>');});});
+      Object.keys(r.items).forEach(function(i){var f2=safetyItemOf(i);if(r.items[i]==='ng'&&f2)L.push('<tr><td>'+x+'日</td><td>'+esc(f2.it)+'</td><td>'+esc((r.notes||{})[i]||'')+'</td></tr>');});});
       return L.length?'<h2>異常の内容と直したこと</h2><table><thead><tr><th style="width:40px;">日</th><th>項目</th><th>内容・措置</th></tr></thead><tbody>'+L.join('')+'</tbody></table>':'';})()
     +rfMonthTable('安全点検',mo,data);
 }
@@ -48575,9 +48606,10 @@ function renderRecOptSettings(s){
     h+='<details class="rosub"><summary>'+esc(g.loc)+'<span class="muted">　'+n+' / '+g.items.length+'</span></summary>'
       +g.items.map(function(it){return sw('data-rosf="'+esc(it)+'"',hid.indexOf(it)<0,it);}).join('')+'</details>';
   });
-  h+='</div></div>';
+  h+='</div>'+safetyOwnHTML()+'</div>';
   s.insertAdjacentHTML('beforeend',h);
   var card=s.querySelector('[data-recopt]');
+  safetyOwnWire(card);
   card.querySelectorAll('[data-ro]').forEach(function(x){x.onchange=function(){recOffSet(x.getAttribute('data-ro'),!x.checked);recOptCount();};});
   card.querySelectorAll('[data-rosf]').forEach(function(x){x.onchange=function(){
     var h2=safetyHidden(),it=x.getAttribute('data-rosf'),k=h2.indexOf(it);
@@ -48591,6 +48623,63 @@ function renderRecOptSettings(s){
     card.querySelectorAll('details.rosub').forEach(function(d,i){var g=SAFETY_GROUPS[i],n=g.items.filter(function(it){return hd.indexOf(it)<0;}).length,m=d.querySelector('summary .muted');if(m)m.textContent='　'+n+' / '+g.items.length;});
     try{buildNav&&buildNav();}catch(e){}
   }
+}
+/* 設定の「記録で使う項目」の中：安全点検に、園の場所・項目を足す */
+function safetyOwnHTML(){
+  var o=safetyOwn(),defs=SAFETY_GROUPS.map(function(g){return g.loc;});
+  var locs=defs.concat(o.locs.filter(function(l){return defs.indexOf(l)<0;}));
+  var mine=o.items.filter(function(x){return x&&x.t&&!x.off;});
+  var byLoc={};mine.forEach(function(x){(byLoc[x.loc]=byLoc[x.loc]||[]).push(x);});
+  var list=Object.keys(byLoc).length?Object.keys(byLoc).map(function(l){
+      return '<div style="margin:6px 0 2px;font-weight:700;font-size:12.5px;">'+esc(l)+'</div>'+byLoc[l].map(function(x){
+        return '<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;padding:3px 0;border-top:1px dashed var(--line);"><span style="flex:1;min-width:0;">'+esc(x.t)+'</span><button class="btn btn-sm btn-ghost" data-sfodel="'+esc(x.id)+'">外す</button></div>';}).join('');}).join('')
+    :'<div class="muted" style="font-size:12.5px;">まだ足していません。</div>';
+  var opt=function(arr,first){return (first?'<option value="">'+esc(first)+'</option>':'')+arr.map(function(l){return '<option>'+esc(l)+'</option>';}).join('');};
+  return '<div class="rog" id="sfOwnBox"><div class="rog-h">安全点検に、園の場所・項目を足す</div>'
+    +'<div class="muted" style="font-size:12.5px;line-height:1.8;margin-bottom:6px;">園の部屋（保育室（プレ）・玄関など）ごとに点検する項目を足せます。足した項目は毎日の安全点検と、印刷する月間表・記入用紙に出ます。前の日の記録はずれません。</div>'
+    +list
+    +'<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;gap:8px;margin-top:10px;align-items:end;">'
+      +'<div class="field" style="margin:0;"><label>場所</label><select id="sfoLoc">'+opt(locs)+'<option value="__new">＋ 新しい場所…</option></select>'
+        +'<input id="sfoLocNew" placeholder="例：保育室（プレ）" style="margin-top:6px;display:none;"></div>'
+      +'<div class="field" style="margin:0;"><label>点検する項目</label><input id="sfoT" placeholder="例：イスや机はきれいに整列しているか"></div>'
+      +'<button class="btn btn-sm btn-primary" id="sfoAdd">'+ic('plus')+'足す</button></div>'
+    +'<details style="margin-top:10px;"><summary style="font-size:12.5px;cursor:pointer;">ひな形の場所をもとに、新しい場所を作る</summary>'
+      +'<div class="muted" style="font-size:12px;margin:6px 0;">例：「保育室」の項目をそのまま写して「保育室（キンダー）」を作る。写したあと、項目は1つずつ外せます。</div>'
+      +'<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end;">'
+        +'<div class="field" style="margin:0;"><label>もとにする場所</label><select id="sfoFrom">'+opt(defs)+'</select></div>'
+        +'<div class="field" style="margin:0;"><label>新しい場所の名前</label><input id="sfoName" placeholder="例：保育室（キンダー）"></div>'
+        +'<button class="btn btn-sm" id="sfoCopy">写して作る</button></div></details>'
+    +'</div>';
+}
+function safetyOwnWire(card){
+  var box=card.querySelector('#sfOwnBox');if(!box)return;
+  var redraw=function(){box.outerHTML=safetyOwnHTML();safetyOwnWire(card);};
+  var ls=box.querySelector('#sfoLoc'),ln=box.querySelector('#sfoLocNew');
+  ls.onchange=function(){ln.style.display=ls.value==='__new'?'':'none';};
+  box.querySelector('#sfoAdd').onclick=function(){
+    var loc=ls.value==='__new'?String(ln.value||'').trim():ls.value,t=String(box.querySelector('#sfoT').value||'').trim();
+    if(!loc){alert('場所を入れてください。');return;}
+    if(!t){alert('点検する項目を入れてください。');return;}
+    var o=safetyOwn();
+    if(safetyList(true).some(function(x){return x.loc===loc&&x.it===t;})){alert('同じ場所に同じ項目があります。');return;}
+    if(o.locs.indexOf(loc)<0)o.locs.push(loc);
+    o.items.push({id:'o'+(o.seq++),loc:loc.slice(0,40),t:t.slice(0,120)});
+    safetyOwnSet(o);redraw();toastAI('安全点検に「'+t+'」を足しました');
+  };
+  box.querySelector('#sfoCopy').onclick=function(){
+    var from=box.querySelector('#sfoFrom').value,name=String(box.querySelector('#sfoName').value||'').trim();
+    if(!name){alert('新しい場所の名前を入れてください。');return;}
+    if(SAFETY_GROUPS.some(function(g){return g.loc===name;})){alert('ひな形と同じ名前の場所は作れません。別の名前にしてください。');return;}
+    var g=SAFETY_GROUPS.filter(function(x){return x.loc===from;})[0];if(!g)return;
+    var o=safetyOwn();if(o.locs.indexOf(name)<0)o.locs.push(name);
+    g.items.forEach(function(t){if(!o.items.some(function(x){return x.loc===name&&x.t===t&&!x.off;}))o.items.push({id:'o'+(o.seq++),loc:name.slice(0,40),t:t});});
+    safetyOwnSet(o);redraw();toastAI('「'+name+'」を作りました（'+g.items.length+'項目）');
+  };
+  box.querySelectorAll('[data-sfodel]').forEach(function(b){b.onclick=function(){
+    var o=safetyOwn(),id=b.getAttribute('data-sfodel');
+    /* 消さずに外す（前の日の記録に、この項目の名前を出し続けるため） */
+    o.items.forEach(function(x){if(x.id===id)x.off=1;});
+    safetyOwnSet(o);redraw();};});
 }
 /* 設定：記録の項目を足す（2026-11-08 安田さんのご依頼）。
    ふだんは運営が監査の様式に合わせて SI の提案で足す。ここは管理者・マネージャーが手で足す・名前を直す・止めるための口 */
