@@ -13369,6 +13369,7 @@ function renderMenu(){
    先生が毎日つかう画面から順に埋めています。
    園長・管理者だけが使う画面（監査・請求・営業）は、まだ入れていません。 */
 var EN_DICT={
+'連絡帳のリマインドのメール（朝7時）':'Contact-book reminder email (7:00)','送らない':'Do not send','朝7時に、まだのご家庭へ送ります':'Sent at 7:00 to families who have not written yet','メールは送りません':'No email is sent','送るメールの文面を見る':'See the email text',
 '保護者のスマホでは、下の6つのタブに分かれています。':'On the parent’s phone, it is split into the six tabs below.',
 '欠席・遅刻の連絡の期限':'Deadline for absence and lateness notices','前日まで':'By the day before','当日の決めた時刻まで':'By a set time on the day','自分で書く':'Write your own','出さない':'Do not show','当日の何時まで':'By what time on the day','出す文（120文字まで）':'Text to show (up to 120 characters)','保護者に出る文：':'Text shown to parents: ','保護者の未来WA の「出欠・連絡」の上に出す、連絡の期限の文を選びます。':'Choose the deadline text shown above “Attendance” in the parent’s Mirai WA.',
 '園から保護者へ':'From school to parents','保護者から園へ':'From parents to school','届くもの':'What arrives','Miralink のどこで':'Where in Miralink','保護者の未来WA の画面':'The parent Mirai WA app','保護者のスマホでは、下の5つのタブに分かれています。':'On the parent’s phone, it is split into the five tabs below.','未来WA を開く（mirai-wa.com）':'Open Mirai WA (mirai-wa.com)','Miralink で入れたものが、保護者の未来WA に届きます。保護者が未来WA で送ったものは、Miralink に届きます。':'What you enter in Miralink reaches the parent’s Mirai WA, and what parents send in Mirai WA arrives in Miralink.',
@@ -22716,7 +22717,7 @@ function renderWaOpen(){
         +(function(rows){return '<div class="scrollx"><table><thead><tr><th>届くもの</th><th>Miralink のどこで</th></tr></thead><tbody>'
           +rows.map(function(x){return '<tr><td style="font-weight:600;">'+esc(x[0])+'</td><td class="muted">'+esc(x[1])+'</td></tr>';}).join('')+'</tbody></table></div>';})(WA_FROM_PARENT)
       +'</div>'
-      +waAbsDueCard()
+      +waAbsDueCard()+waRnRemindCard()
       +'<div class="card"><h3>'+ic('users')+'保護者の未来WA の画面</h3>'
         +'<div class="muted" style="margin:-4px 0 10px;">保護者のスマホでは、下の6つのタブに分かれています。</div>'
         +WA_TABS_PARENT.map(function(x){return '<div style="border-top:1px solid var(--line);padding:9px 0;display:flex;gap:12px;flex-wrap:wrap;">'
@@ -22731,7 +22732,7 @@ function renderWaOpen(){
   if(WA_VIEW==='accounts')waAcctCard();
   if(WA_VIEW==='manual')waManualLoad();
   /* スクール用 未来WA（creator.html）の枠は、12/04 に外した（ストア・イベントを外したため） */
-  if(WA_VIEW==='about')waAbsDueWire();
+  if(WA_VIEW==='about'){waAbsDueWire();waRnRemindWire();}
 }
 /* ══ 欠席・遅刻の連絡の期限（2026-12-04 安田さん「園によって連絡の期限が違うから Miralink から設定できるとベスト」）══
    未来WA の「出欠・連絡」の上に出す文を、園が選ぶ。settings.absDue＝{k:'prev'|'time'|'free'|'none', t:'08:30', x:'自由な文'}。
@@ -22766,6 +22767,29 @@ function waAbsDueWire(){
     if(save(n,'未来WA の連絡の期限を変えました')){c.outerHTML=waAbsDueCard();waAbsDueWire();}};});
   var t=$('#absDueT');if(t)t.onchange=function(){if(!/^\d{1,2}:\d{2}$/.test(t.value))return;var a=absDueGet();a.t=t.value;if(save(a,'時刻を保存しました'))$('#absDuePrev').textContent=absDuePreview(a);};
   var x=$('#absDueX');if(x)x.onchange=function(){var a=absDueGet();a.x=String(x.value||'').trim().slice(0,120);if(save(a,'文を保存しました'))$('#absDuePrev').textContent=absDuePreview(a);};
+}
+/* ══ 連絡帳のリマインドのメール（2026-12-04 安田さん）══
+   朝7時（日本時間）に、その日に登園する子で連絡帳がまだのご家庭へ、サーバがメールを1通送る（cocoas-api src/rnremind.js）。
+   園ごとに止められる：settings.rnRemind が false のときだけ送らない（はじめは送る） */
+function waRnRemindCard(){
+  var on=!(SET&&SET.rnRemind===false),can=(typeof isBoss!=='function'||isBoss());
+  return '<div class="card" id="rnRemCard"><h3>'+ic('mail')+'連絡帳のリマインドのメール（朝7時）</h3>'
+    +'<div class="muted" style="font-size:12.5px;margin:-4px 0 12px;line-height:1.8;">朝7時の時点で、その日の連絡帳がまだのご家庭に、未来WA に登録したメールアドレスへお知らせを送ります。'
+    +'土日・園のカレンダーの「お休み」の日・生徒情報の通う曜日でない日・欠席の連絡があった子には送りません。きょうだいは1通にまとめます。'+(can?'':'（変えられるのは園長・管理者です）')+'</div>'
+    +'<div class="tmode-opts">'+[['on','送る','朝7時に、まだのご家庭へ送ります'],['off','送らない','メールは送りません']].map(function(o){var cur=(o[0]==='on')===on;
+      return '<button type="button" class="tmode-o'+(cur?' on':'')+'" data-rnrem="'+o[0]+'"'+(can?'':' disabled')+'><span class="tmode-r"></span><span class="tmode-b"><b>'+o[1]+'</b><small>'+o[2]+'</small></span></button>';}).join('')+'</div>'
+    +'<details style="margin-top:10px;"><summary style="font-size:12.5px;cursor:pointer;">送るメールの文面を見る</summary>'
+    +'<div style="margin-top:8px;font-size:12.5px;line-height:1.9;padding:10px 12px;border-radius:10px;background:#F4F7FB;white-space:pre-wrap;">件名：きょうの連絡帳はお済みですか？｜未来WA\n\nきょうの連絡帳のご記入はお済みですか？\nまだの方は、きょうの登園までにご記入をお願いします。\n\n未来WAで連絡帳を記入する\nhttps://mirai-wa.com/?tab=renrakucho\n（まだのお子さまの名前）</div></details>'
+    +'</div>';
+}
+function waRnRemindWire(){
+  var c=$('#rnRemCard');if(!c)return;
+  c.querySelectorAll('[data-rnrem]').forEach(function(b){b.onclick=function(){
+    var on=b.getAttribute('data-rnrem')==='on';if(on===!(SET.rnRemind===false))return;
+    if(typeof isBoss==='function'&&!isBoss()){alert('変えられるのは、園長・管理者です。');return;}
+    SET.rnRemind=on;DB.settings=SET;
+    if(typeof toastAI==='function')toastAI(on?'連絡帳のリマインドを送るようにしました':'連絡帳のリマインドを止めました');
+    c.outerHTML=waRnRemindCard();waRnRemindWire();};});
 }
 /* 使用マニュアル。手引き（manual-wa.html）から、章と項目を読み取って一覧にする。
    手引きを直せば、ここも同じ中身になる（2か所に書かない） */
