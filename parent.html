@@ -5288,6 +5288,15 @@ var RN_MEALK=['食事','ミルク','母乳','おやつ','薬','その他'],RN_ST
 /* ★園が決める項目の並び（renrakuForm・2026-10-01）。RN_BASE と rnFormItems は index.html にも同じものがある。直すときは両方 */
 var RN_BASE=[{key:'temp',l:'体温・はかった時刻'},{key:'mood',l:'機嫌'},{key:'sleeps',l:'睡眠'},{key:'bath',l:'入浴'},{key:'stools',l:'排便'},
   {key:'meals',l:'食事・薬・その他'},{key:'pickup',l:'お迎えの人・時刻'},{key:'writer',l:'記入者'},{key:'body',l:'からだの気になるところ'},{key:'note',l:'家庭での様子・連絡'}];
+function rnFormIntro(){var f=stGet('renrakuForm',null);return (f&&typeof f.intro==='string')?f.intro.trim():'';}
+function rnBaseDress(it,html){
+  if(!html)return '';
+  var lab=String(it.label||'').trim(),help=String(it.help||'').trim();
+  if(!lab&&!help)return html;
+  var hp=help?'<div class="hint" data-nolang="1">'+esc(help)+'</div>':'';
+  if(it.key==='temp'||it.key==='pickup')return '<div class="rn-gh">'+(lab?'<label data-nolang="1">'+esc(lab)+'</label>':'')+hp+'</div>'+html;
+  return html.replace(/<label>[^<]*<\/label>/,function(m0){return (lab?'<label data-nolang="1">'+esc(lab)+'</label>':m0)+hp;});
+}
 function rnFormItems(){
   var f=stGet('renrakuForm',null);
   if(!f||!Array.isArray(f.items))return RN_BASE.map(function(b){return {kind:'base',key:b.key};});
@@ -5492,13 +5501,14 @@ function renrakuHTML(c){
   var rows=function(k,cells,lab){return (e[k]||[]).map(function(x,i){return '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0;">'+cells(x,i)+'<button type="button" class="chip" data-rndel="'+k+'|'+i+'">×</button></div>';}).join('')
     +'<button type="button" class="chip" data-rnadd="'+k+'">＋ '+lab+'</button>';};
   return '<div class="card"><h2 class="sec sec-g">📒 連絡帳（おうちでの様子）</h2>'
-    +'<div class="info" style="margin-bottom:10px;">前の夜から朝までの様子を園へお知らせください。先生が登園のときに読みます。園からのお返事は、下の「きょうの様子」に届きます。</div>'
+    /* いちばん上の案内文は、園が Miralink の「質問を設定」で直せる（2026-12-04）。空なら今までの文 */
+    +'<div class="info" style="margin-bottom:10px;">'+(rnFormIntro()?'<span data-nolang="1">'+esc(rnFormIntro())+'</span>':'前の夜から朝までの様子を園へお知らせください。先生が登園のときに読みます。園からのお返事は、下の「きょうの様子」に届きます。')+'</div>'
     +'<div class="field"><label>日付</label><div class="seg" id="rn_day">'
       +[[t,'きょう'],[y,'きのう']].map(function(d){return '<button type="button" data-d="'+d[0]+'" class="'+(renrakuDay===d[0]?'on':'')+'">'+d[1]+'（'+esc(d[0].slice(5).replace('-','/'))+'）</button>';}).join('')+'</div></div>'
     /* ★項目は園が決めた並び（renrakuForm）で出す（2026-10-01）。基本の項目は外されていれば出さない。園の独自の質問もここに混ざる */
     +rnFormItems().map(function(it){
       if(it.kind==='custom')return rnQHTML(it,e);
-      return ({
+      var html0=({
         temp:'<div class="grid2"><div class="field"><label>体温（℃）</label><input id="rn_temp" type="number" step="0.1" min="34" max="42" inputmode="decimal" value="'+esc(e.temp||'')+'" placeholder="36.5"></div>'
       +'<div class="field"><label>はかった時刻</label><input id="rn_tempAt" type="time" value="'+esc(e.tempAt||'')+'"></div></div>',
         mood:'<div class="field"><label>機嫌</label><div class="seg" data-rnk="mood">'+[['よい','良'],['ふつう','普'],['よくない','悪']].map(function(x){return '<button type="button" data-v="'+x[0]+'" class="'+(e.mood===x[0]?'on':'')+'">'+x[1]+'</button>';}).join('')+'</div></div>',
@@ -5514,6 +5524,9 @@ function renrakuHTML(c){
           +'<input id="rn_body" value="'+esc(e.body||'')+'" maxlength="200" placeholder="そのほか（例：朝から少しかゆがっています）" style="margin-top:8px;"></div>',
         note:'<div class="field"><label>家庭での様子・連絡</label><textarea id="rn_note" rows="3" maxlength="500" placeholder="例：元気です。家ではずっと抱っこかおんぶでした">'+esc(e.note||'')+'</textarea></div>'
       })[it.key]||'';
+      /* 園が基本の項目の名前を直した・説明を書き足したとき（2026-12-04 安田さん「デフォルトは今のまま、園側で修正や加筆」）。
+         欄が2つある項目（体温と時刻・お迎えの人と時刻）は、上に見出しとして出す */
+      return rnBaseDress(it,html0);
     }).join('')
     +'<button class="btn" id="rn_send">'+(renrakuOf(c,renrakuDay)?'書き直して送る':'園へ送る')+'</button>'
     +'<div id="rn_done" class="sent-ok'+(renrakuDone?'':' hide')+'">送りました。先生が読みます。</div>'

@@ -13369,6 +13369,7 @@ function renderMenu(){
    先生が毎日つかう画面から順に埋めています。
    園長・管理者だけが使う画面（監査・請求・営業）は、まだ入れていません。 */
 var EN_DICT={
+'連絡帳の項目':'Contact book items','連絡帳の項目を設定':'Set contact book items','いちばん上の案内文（空のままなら、はじめの文）':'Intro text at the top (leave blank for the default)','説明を書き足す（任意）':'Add a note (optional)',
 '連絡帳のリマインドのメール（朝7時）':'Contact-book reminder email (7:00)','送らない':'Do not send','朝7時に、まだのご家庭へ送ります':'Sent at 7:00 to families who have not written yet','メールは送りません':'No email is sent','送るメールの文面を見る':'See the email text',
 '保護者のスマホでは、下の6つのタブに分かれています。':'On the parent’s phone, it is split into the six tabs below.',
 '欠席・遅刻の連絡の期限':'Deadline for absence and lateness notices','前日まで':'By the day before','当日の決めた時刻まで':'By a set time on the day','自分で書く':'Write your own','出さない':'Do not show','当日の何時まで':'By what time on the day','出す文（120文字まで）':'Text to show (up to 120 characters)','保護者に出る文：':'Text shown to parents: ','保護者の未来WA の「出欠・連絡」の上に出す、連絡の期限の文を選びます。':'Choose the deadline text shown above “Attendance” in the parent’s Mirai WA.',
@@ -21106,36 +21107,46 @@ function rnFormItems(){
   return f.items;
 }
 function rnBaseLabel(k){var b=RN_BASE.filter(function(x){return x.key===k;})[0];return b?b.l:k;}
+/* 未来WA の連絡帳のいちばん上に、はじめから出ている案内文（園が直さなければこれ） */
+var RN_INTRO_DEF='前の夜から朝までの様子を園へお知らせください。先生が登園のときに読みます。園からのお返事は、下の「きょうの様子」に届きます。';
+(function(){try{var st=document.createElement('style');st.textContent='.rnf-it .rnf-help{margin-top:6px;font-size:12px;}.rnf-it.is-base input[data-rnfbl]{flex:1;min-width:0;font-weight:700;}';document.head.appendChild(st);}catch(e){}})();
 function rnFormEditor(){
   if(typeof isBoss==='function'&&!isBoss()){alert('連絡帳の質問を変えられるのは、園長・管理者です。');return;}
   var W=JSON.parse(JSON.stringify(rnFormItems()));
+  /* 2026-12-04 安田さん「連絡帳の内容はデフォルトは今のままで、園側で修正や加筆ができるように」。
+     基本の項目も名前を直せる・説明を書き足せる（空なら今までのまま）。いちばん上の案内文も直せる */
+  var INTRO=(function(){var f=stGet('renrakuForm',null);return (f&&typeof f.intro==='string')?f.intro:'';})();
   var m=el('div',{class:'modal-bg',id:'rnFormModal'});$('#modalRoot').appendChild(m);
   var qid=function(){return 'q_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);};
   var preview=function(){
     return W.map(function(it){
-      if(it.kind==='base')return '<div class="rnf-pv-i"><div class="rnf-pv-l">'+esc(rnBaseLabel(it.key))+'</div><div class="rnf-pv-c">'
+      if(it.kind==='base')return '<div class="rnf-pv-i"><div class="rnf-pv-l">'+esc(it.label||rnBaseLabel(it.key))+'</div>'+(it.help?'<div class="muted" style="font-size:11px;">'+esc(it.help)+'</div>':'')+'<div class="rnf-pv-c">'
         +({temp:'<span class="rnf-pv-in">36.5</span><span class="rnf-pv-in">7:00</span>',mood:'<span class="rnf-pv-sg">良</span><span class="rnf-pv-sg">普</span><span class="rnf-pv-sg">悪</span>',
           sleeps:'<span class="rnf-pv-in">21:00〜6:30</span><span class="rnf-pv-add">＋ 睡眠</span>',bath:'<span class="rnf-pv-in">19:00</span>',stools:'<span class="rnf-pv-add">＋ 排便</span>',
           meals:'<span class="rnf-pv-add">＋ 食事など</span>',pickup:'<span class="rnf-pv-in">母</span><span class="rnf-pv-in">17:30</span>'}[it.key]||'<span class="rnf-pv-in wide">&nbsp;</span>')+'</div></div>';
       var c=it.type==='long'?'<span class="rnf-pv-in wide tall">&nbsp;</span>':it.type==='short'?'<span class="rnf-pv-in wide">&nbsp;</span>'
         :(it.options||[]).filter(Boolean).map(function(o){return '<span class="rnf-pv-op">'+(it.type==='multi'?'☐':'◯')+' '+esc(o)+'</span>';}).join('');
-      return '<div class="rnf-pv-i"><div class="rnf-pv-l">'+esc(it.label||'（質問の文）')+(it.required?' <span class="rnf-req">必須</span>':'')+'</div><div class="rnf-pv-c">'+c+'</div></div>';
+      return '<div class="rnf-pv-i"><div class="rnf-pv-l">'+esc(it.label||'（質問の文）')+(it.required?' <span class="rnf-req">必須</span>':'')+'</div>'+(it.help?'<div class="muted" style="font-size:11px;">'+esc(it.help)+'</div>':'')+'<div class="rnf-pv-c">'+c+'</div></div>';
     }).join('')||'<div class="muted">項目がありません</div>';
   };
   var draw=function(){
     var gone=RN_BASE.filter(function(b){return !W.some(function(it){return it.kind==='base'&&it.key===b.key;});});
     m.innerHTML='<div class="modal rnf"><div class="recimp-h"><h2>'+ic('gear')+'連絡帳の質問を設定</h2><button type="button" class="btn btn-sm" id="rnfClose">閉じる</button></div>'
       +'<div class="muted" style="font-size:12.5px;line-height:1.8;margin-bottom:12px;">未来WAの「連絡帳（おうちでの様子）」で、ご家庭に答えてもらう項目です。上から順に、このとおりに出ます。基本の項目も外せます（外した項目は、下の「基本の項目を戻す」でいつでも戻せます）。</div>'
+      +'<div class="field" style="margin:0 0 12px;"><label>いちばん上の案内文（空のままなら、はじめの文）</label><textarea id="rnfIntro" rows="2" maxlength="300" placeholder="'+esc(RN_INTRO_DEF)+'">'+esc(INTRO)+'</textarea></div>'
       +'<div class="rnf-body"><div class="rnf-list">'
       +W.map(function(it,i){
         var mv='<div class="rnf-mv"><button type="button" class="btn btn-sm btn-ghost" data-rnfup="'+i+'"'+(i?'':' disabled')+' title="上へ">↑</button><button type="button" class="btn btn-sm btn-ghost" data-rnfdn="'+i+'"'+(i<W.length-1?'':' disabled')+' title="下へ">↓</button><button type="button" class="btn btn-sm btn-ghost" data-rnfdel="'+i+'" title="外す">'+ic('trash')+'</button></div>';
-        if(it.kind==='base')return '<div class="rnf-it is-base"><div class="rnf-row"><span class="rnf-tag">基本</span><b class="rnf-bl">'+esc(rnBaseLabel(it.key))+'</b>'+mv+'</div></div>';
+        if(it.kind==='base')return '<div class="rnf-it is-base"><div class="rnf-row"><span class="rnf-tag">基本</span>'
+          +'<input data-rnfbl="'+i+'" value="'+esc(it.label||'')+'" placeholder="'+esc(rnBaseLabel(it.key))+'（はじめの名前）" maxlength="40" title="空のままなら、はじめの名前で出ます">'+mv+'</div>'
+          +'<input class="rnf-help" data-rnfh="'+i+'" value="'+esc(it.help||'')+'" placeholder="説明を書き足す（任意）" maxlength="200"></div>';
         var ch=it.type==='single'||it.type==='multi';
         return '<div class="rnf-it"><div class="rnf-row"><input data-rnfl="'+i+'" value="'+esc(it.label||'')+'" placeholder="質問の文（例：朝ごはんは食べましたか）" maxlength="120">'
           +'<select data-rnft="'+i+'">'+RN_QTYPES.map(function(t){return '<option value="'+t[0]+'"'+(t[0]===it.type?' selected':'')+'>'+t[1]+'</option>';}).join('')+'</select>'+mv+'</div>'
           +(ch?'<div class="rnf-ops">'+(it.options||[]).map(function(o,j){return '<div class="rnf-op"><span class="rnf-op-i">'+(it.type==='multi'?'☐':'◯')+'</span><input data-rnfo="'+i+'|'+j+'" value="'+esc(o)+'" placeholder="選択肢 '+(j+1)+'" maxlength="60"><button type="button" class="btn btn-sm btn-ghost" data-rnfod="'+i+'|'+j+'" title="この選択肢を消す">×</button></div>';}).join('')
             +'<button type="button" class="btn btn-sm btn-ghost rnf-opadd" data-rnfoa="'+i+'">＋ 選択肢を追加</button></div>'
             :'<div class="rnf-hint">'+(it.type==='long'?'回答：何行でも書ける欄':'回答：1行の欄')+'</div>')
+          +'<input class="rnf-help" data-rnfh="'+i+'" value="'+esc(it.help||'')+'" placeholder="説明を書き足す（任意）" maxlength="200">'
           +'<label class="rnf-reqc"><input type="checkbox" data-rnfr="'+i+'"'+(it.required?' checked':'')+'> 必須にする</label></div>';
       }).join('')
       +'</div><div class="rnf-pv"><div class="rnf-pv-h">未来WAでの見え方</div>'+preview()+'</div></div>'
@@ -21154,6 +21165,10 @@ function rnFormEditor(){
     q('[data-rnfo]',function(x){x.oninput=function(){var p=x.getAttribute('data-rnfo').split('|');W[+p[0]].options[+p[1]]=x.value;m.querySelector('.rnf-pv').innerHTML='<div class="rnf-pv-h">未来WAでの見え方</div>'+preview();};});
     q('[data-rnfod]',function(x){x.onclick=function(){var p=x.getAttribute('data-rnfod').split('|');W[+p[0]].options.splice(+p[1],1);draw();};});
     q('[data-rnfoa]',function(x){x.onclick=function(){var it=W[+x.getAttribute('data-rnfoa')];(it.options=it.options||[]).push('');draw();var ins=m.querySelectorAll('[data-rnfo^="'+W.indexOf(it)+'|"]');if(ins.length)ins[ins.length-1].focus();};});
+    var pvUp=function(){m.querySelector('.rnf-pv').innerHTML='<div class="rnf-pv-h">未来WAでの見え方</div>'+preview();};
+    q('[data-rnfbl]',function(x){x.oninput=function(){var it=W[+x.getAttribute('data-rnfbl')];it.label=x.value;pvUp();};});
+    q('[data-rnfh]',function(x){x.oninput=function(){var it=W[+x.getAttribute('data-rnfh')];it.help=x.value;pvUp();};});
+    if($('#rnfIntro'))$('#rnfIntro').oninput=function(){INTRO=this.value;};
     q('[data-rnfr]',function(x){x.onchange=function(){W[+x.getAttribute('data-rnfr')].required=x.checked;m.querySelector('.rnf-pv').innerHTML='<div class="rnf-pv-h">未来WAでの見え方</div>'+preview();};});
     q('[data-rnfup]',function(x){x.onclick=function(){var i=+x.getAttribute('data-rnfup');if(i<1)return;var t=W[i];W[i]=W[i-1];W[i-1]=t;draw();};});
     q('[data-rnfdn]',function(x){x.onclick=function(){var i=+x.getAttribute('data-rnfdn');if(i>=W.length-1)return;var t=W[i];W[i]=W[i+1];W[i+1]=t;draw();};});
@@ -21161,10 +21176,13 @@ function rnFormEditor(){
       if(it.kind==='custom'&&it.label&&!confirm('「'+it.label+'」を消しますか？\n（これまでに届いた答えは、連絡帳に残ります）'))return;W.splice(i,1);draw();};});
     $('#rnfAdd').onclick=function(){W.push({kind:'custom',id:qid(),type:'short',label:'',required:false});draw();var ins=m.querySelectorAll('[data-rnfl]');if(ins.length){var last=ins[ins.length-1];last.scrollIntoView({block:'center'});last.focus();}};
     if($('#rnfBack'))$('#rnfBack').onchange=function(){if(this.value){W.push({kind:'base',key:this.value});draw();}};
-    $('#rnfReset').onclick=function(){if(!confirm('基本の項目だけの、はじめの形に戻しますか？（足した質問は消えます）'))return;W=RN_BASE.map(function(b){return {kind:'base',key:b.key};});draw();};
+    $('#rnfReset').onclick=function(){if(!confirm('基本の項目だけの、はじめの形に戻しますか？（足した質問・直した名前・説明・案内文は消えます）'))return;W=RN_BASE.map(function(b){return {kind:'base',key:b.key};});INTRO='';draw();};
     $('#rnfClose').onclick=function(){m.remove();};
     $('#rnfSave').onclick=function(){
       var bad='';
+      W.forEach(function(it){
+        if(it.help!=null){it.help=String(it.help||'').trim();if(!it.help)delete it.help;}
+        if(it.kind==='base'){it.label=String(it.label||'').trim();if(!it.label)delete it.label;}});
       W.forEach(function(it){if(it.kind!=='custom'||bad)return;
         it.label=String(it.label||'').trim();
         if(!it.label){bad='質問の文が空のものがあります。入れるか、消してください。';return;}
@@ -21172,7 +21190,9 @@ function rnFormEditor(){
           if(it.options.length<2)bad='「'+it.label+'」の選択肢を2つ以上入れてください。';}
         else delete it.options;});
       if(bad){alert(bad);draw();return;}
-      stSet('renrakuForm',{items:W,ver:new Date().toISOString(),by:(function(){try{return (currentStaff()||{}).name||'';}catch(e){return '';}})()});
+      var rf={items:W,ver:new Date().toISOString(),by:(function(){try{return (currentStaff()||{}).name||'';}catch(e){return '';}})()};
+      if(String(INTRO||'').trim())rf.intro=String(INTRO).trim().slice(0,300);
+      stSet('renrakuForm',rf);
       m.remove();
       if(typeof toastAI==='function')toastAI('連絡帳の質問を保存しました。未来WAに出ます');
     };
@@ -22718,6 +22738,8 @@ function renderWaOpen(){
           +rows.map(function(x){return '<tr><td style="font-weight:600;">'+esc(x[0])+'</td><td class="muted">'+esc(x[1])+'</td></tr>';}).join('')+'</tbody></table></div>';})(WA_FROM_PARENT)
       +'</div>'
       +waAbsDueCard()+waRnRemindCard()
+      +'<div class="card"><h3>'+ic('book')+'連絡帳の項目</h3><div class="muted" style="font-size:12.5px;margin:-4px 0 10px;line-height:1.8;">未来WA の連絡帳でご家庭に書いてもらう項目です。はじめは今の項目のままで、園で名前を直す・説明を書き足す・外す・並べかえる・質問を足すことができます。</div>'
+        +((typeof isBoss!=='function'||isBoss())?'<button type="button" class="btn btn-sm" id="waRnForm">'+ic('gear')+'連絡帳の項目を設定</button>':'<div class="muted" style="font-size:12px;">変えられるのは園長・管理者です。</div>')+'</div>'
       +'<div class="card"><h3>'+ic('users')+'保護者の未来WA の画面</h3>'
         +'<div class="muted" style="margin:-4px 0 10px;">保護者のスマホでは、下の6つのタブに分かれています。</div>'
         +WA_TABS_PARENT.map(function(x){return '<div style="border-top:1px solid var(--line);padding:9px 0;display:flex;gap:12px;flex-wrap:wrap;">'
@@ -22732,7 +22754,7 @@ function renderWaOpen(){
   if(WA_VIEW==='accounts')waAcctCard();
   if(WA_VIEW==='manual')waManualLoad();
   /* スクール用 未来WA（creator.html）の枠は、12/04 に外した（ストア・イベントを外したため） */
-  if(WA_VIEW==='about'){waAbsDueWire();waRnRemindWire();}
+  if(WA_VIEW==='about'){waAbsDueWire();waRnRemindWire();if($('#waRnForm'))$('#waRnForm').onclick=function(){rnFormEditor();};}
 }
 /* ══ 欠席・遅刻の連絡の期限（2026-12-04 安田さん「園によって連絡の期限が違うから Miralink から設定できるとベスト」）══
    未来WA の「出欠・連絡」の上に出す文を、園が選ぶ。settings.absDue＝{k:'prev'|'time'|'free'|'none', t:'08:30', x:'自由な文'}。
