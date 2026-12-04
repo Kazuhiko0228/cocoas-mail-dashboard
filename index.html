@@ -13369,6 +13369,7 @@ function renderMenu(){
    先生が毎日つかう画面から順に埋めています。
    園長・管理者だけが使う画面（監査・請求・営業）は、まだ入れていません。 */
 var EN_DICT={
+'保護者の未来WA 登録':'Parent registration for Mirai WA','登録用QRを配る':'Hand out registration QR codes','招待メールを送る':'Send invitation emails','紙で発行する':'Issue on paper','紙で発行':'Issue on paper','QR を印刷':'Print QR','QR を作り直す':'Remake QR','案内の紙を出す':'Print guide sheet','招待を送り直す':'Resend invitation','まだ登録していない':'Not registered yet','招待メールを送りました':'Invitation sent','登録済み・まだ一度も入っていません':'Registered, never signed in','メールアドレスなし':'No email address','発行して案内の紙を出す':'Issue and print guide sheet','当てはまるご家庭はありません。':'No matching families.','配るご家庭はありません。':'No families to hand out to.','管理者だけが送れます。':'Only administrators can send.','管理者だけが発行できます。':'Only administrators can issue.','送るご家庭を一覧で選ぶ':'Select families in the list','ご家庭ごとに1つのアカウントで登録します（同じメール・同じ名字のごきょうだいは1つにまとまります）。下の一覧で、まだ登録していないご家庭に登録の案内を渡してください。':'Each family registers with one account (siblings with the same email and surname share it). Use the list below to give registration guidance to families who have not registered yet.','生徒情報のメールアドレスに送ります。保護者はメールのリンクから自分でパスワードを決めます（7日間有効）。一覧の左のチェックで選びます。':'Sent to the email address in student info. Parents set their own password from the link (valid 7 days). Select families with the checkboxes on the left of the list.','メールの無いご家庭など。園がはじめのパスワードを決めて、案内の紙を渡します。一覧の「紙で発行」から行います。':'For families without email, etc. The school sets an initial password and hands out a guide sheet. Use “Issue on paper” in the list.',
 'では保護者が保育園からのメッセージを受け取ることができます。':' lets parents receive messages from the nursery school.','この画面では、未来WAの使用方法、アカウントの作成ができます。':'On this screen you can see how to use Mirai WA and create accounts.',
 '訓練の参加予定者':'Drill participants','行政などが行う訓練・講習の予定':'Drills and courses held by government bodies','マニュアルの策定・共有':'Creating and sharing manuals','子どもへの安全指導（年齢と時期ごと）':'Safety teaching for children (by age and period)','子どもへの安全指導':'Safety teaching for children','保護者への説明・共有':'Explaining and sharing with parents','策定・見直した日':'Created / revised on','次の見直し（年月）':'Next review (month)','置き場所・共有のしかた':'Where kept / how shared','再発防止策の徹底（ヒヤリハット事例の収集・分析と対策、その共有のしかた）':'Preventing recurrence (collecting and analysing near-misses, measures, and how they are shared)','その他の安全確保に向けた取り組み（地域との連携・登降園のときの安全管理など）':'Other safety measures (working with the community, safety at drop-off and pick-up, etc.)',
 '医師に書いてもらう用紙を印刷':'Print the form for the doctor','名前を空けて印刷':'Print with name blank','国の様式の全項目に、自治体の様式でよくある欄を足した用紙です。保護者に渡して、医師に書いてもらいます。':'This form has every item of the national form plus fields that municipal forms often ask for. Give it to the parent to have the doctor fill it in.',
@@ -22672,9 +22673,9 @@ function renderWaOpen(){
        未来WA は保護者が入れなければ何も始まらないので、ここに置く。
        サーバ側で管理者だけに絞られているので、画面もそれに合わせる。 */
     /* ★2026-12-01 QR コードでスクール登録（家庭ごとの登録用QR）を、招待メール・紙の発行より上に置く */
-    body='<div class="card" id="waQrCard"><h3>'+ic('users')+'未来WA の登録用QR（ご家庭ごと）</h3>'
-      +'<div class="muted" style="margin:-4px 0 12px;">読み込んでいます…</div></div>'
-      +'<div class="card" id="waPaCard"><h3>'+ic('users')+'保護者アカウント新規発行</h3>'
+    /* ★2026-12-04 安田さん「全体的に操作性が悪い（何がどこにあるかが分かりにくい）」。
+       QR の枠と保護者アカウントの枠に分かれていて、同じご家庭が2か所に出ていた。1家庭1行の一覧にまとめた（waAcctCard） */
+    body='<div class="card" id="waAcctCard"><h3>'+ic('users')+'保護者の未来WA 登録</h3>'
       +'<div class="muted" style="margin:-4px 0 12px;">読み込んでいます…</div></div>';
   }else{
     body='<div class="card">'
@@ -22700,7 +22701,7 @@ function renderWaOpen(){
     c.onclick=function(){var k=c.getAttribute('data-watab');if(k===WA_VIEW)return;WA_VIEW=k;renderWaOpen();try{egBrandWa();}catch(e){}};
     c.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();c.click();}};
   });
-  if(WA_VIEW==='accounts'){waQrCard();waParentCard();}
+  if(WA_VIEW==='accounts')waAcctCard();
   if(WA_VIEW==='manual')waManualLoad();
   if(WA_VIEW==='about'){
     /* ★枠（iframe）は文字の組み立て（innerHTML）で書くと、画面の守りに消される。部品として作って差し込む。
@@ -23168,6 +23169,223 @@ function waQrDraw(){
     }).catch(function(e){alert(e.message);b.disabled=false;});
   };});
 }
+
+/* ══ 保護者の未来WA 登録（2026-12-04 作り直し）══════════════════════════
+   1家庭1行。行に「いまの状態」と「次にやること」を並べる。登録のしかたは3つ（QR・招待メール・紙）。
+   ・QR は管理者・マネージャー、招待メール・紙の発行・止める・パスワードは管理者だけ（サーバで絞ってある）
+   ・使う API はこれまでと同じ（/parents/join-qr・/parents・/parents/invites・/parents/invite ほか） */
+var WAA={fam:[],par:[],inv:{},invOk:false,klass:'',show:'all',sel:{},admin:false,school:'',days:30};
+function waAcctCard(){
+  var c=$('#waAcctCard'); if(!c)return;
+  var head='<h3>'+ic('users')+'保護者の未来WA 登録</h3>';
+  var role=(typeof currentRole==='function')?currentRole():null;
+  if(role&&role!=='管理者'&&role!=='マネージャー'){
+    c.innerHTML=head+'<div class="muted" style="font-size:12.5px;line-height:1.9;">保護者の登録は、園の管理者・マネージャーが行います。</div>';return;
+  }
+  if(!(typeof API_LIVE!=='undefined'&&API_LIVE&&API.base()&&API.token())){
+    c.innerHTML=head+'<div class="muted" style="font-size:12.5px;line-height:1.9;">この端末はサーバにつないでいないため、保護者の登録は扱えません。ログインすると、ここで行えます。</div>';return;
+  }
+  WAA.admin=!role||role==='管理者';
+  c.innerHTML=head+'<div class="muted" style="margin:-4px 0 12px;">読み込んでいます…</div>';
+  Promise.all([
+    API.call('POST','/parents/join-qr',{}),
+    API.call('GET','/parents').catch(function(){return {parents:[]};}),
+    API.call('GET','/parents/invites').catch(function(){return null;})
+  ]).then(function(r){
+    WAA.fam=r[0].families||[];WAA.school=r[0].school||'';WAA.days=r[0].days||30;
+    WAQ.list=WAA.fam;WAQ.school=WAA.school;WAQ.days=WAA.days;   /* 印刷の部品（waQrSheetHTML）が読む */
+    WAA.par=(r[1]&&r[1].parents)||[];WAA.invOk=!!r[2];WAA.inv=(r[2]&&r[2].invites)||{};
+    waAcctDraw();
+  }).catch(function(e){c.innerHTML=head+'<div class="muted" style="font-size:12.5px;">読み込めませんでした：'+esc(e.message)+'</div>';});
+}
+/* そのご家庭のアカウント（きょうだいのだれかの child_ref で引く。動いているものを先に） */
+function waAcctOf(f){
+  var ids=(f.children||[]).map(function(k){return String(k.id);});
+  var a=WAA.par.filter(function(x){return ids.indexOf(String(x.child_ref))>-1;});
+  a.sort(function(x,y){return (y.active?1:0)-(x.active?1:0);});
+  return a[0]||null;
+}
+/* 行の状態：k＝種類（none/qr/invite/never/ok/off）、t＝出す文 */
+function waAcctState(f){
+  var a=waAcctOf(f);
+  if(!a)return {k:'qr',t:'まだ登録していません',sub:f.expiresAt?'QR の期限 '+String(f.expiresAt).slice(0,10).replace(/-/g,'/'):''};
+  if(!a.active)return {k:'off',t:'止めています',a:a};
+  var iv=WAA.inv[a.id];
+  if(!a.last_login_at&&iv&&!iv.used){
+    if(iv.error)return {k:'invite',t:'招待メールを送れませんでした',sub:iv.error,a:a,bad:1};
+    if(iv.expired)return {k:'invite',t:'招待メールの期限（7日）が切れました',sub:'送り直してください',a:a,bad:1};
+    return {k:'invite',t:'招待メールを送りました',sub:'（'+String(iv.sentAt||'').slice(5,10).replace('-','/')+'）保護者がパスワードを決めるのを待っています',a:a};
+  }
+  if(!a.last_login_at)return {k:'never',t:'登録済み・まだ一度も入っていません',sub:a.email+(a.must_change?'　／　はじめのパスワードのまま':''),a:a};
+  return {k:'ok',t:'登録済み',sub:a.email+'　／　最終ログイン '+String(a.last_login_at).slice(0,10).replace(/-/g,'/'),a:a};
+}
+function waAcctMailOf(f){
+  var c=(DB.contacts||[]).filter(function(x){return String(x.id)===String(f.childId);})[0];
+  var em=String((c&&c.email)||'').trim();
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)?em:'';
+}
+function waAcctDraw(){
+  var c=$('#waAcctCard'); if(!c)return;
+  var all=WAA.fam,kls=[];
+  all.forEach(function(f){(f.children||[]).forEach(function(k){if(k.klass&&kls.indexOf(k.klass)<0)kls.push(k.klass);});});
+  var inK=all.filter(function(f){return !WAA.klass||(f.children||[]).some(function(k){return k.klass===WAA.klass;});});
+  var st=inK.map(function(f){return {f:f,s:waAcctState(f)};});
+  var nDone=st.filter(function(x){return x.s.k==='ok'||x.s.k==='never';}).length;
+  var nNever=st.filter(function(x){return x.s.k==='never';}).length;
+  var yet=st.filter(function(x){return x.s.k==='qr';});
+  var shown=st.filter(function(x){
+    if(WAA.show==='yet')return x.s.k==='qr'||x.s.k==='invite';
+    if(WAA.show==='done')return x.s.k==='ok'||x.s.k==='never'||x.s.k==='off';
+    return true;});
+  /* 招待メールで送れるご家庭（まだ登録していない・メールあり） */
+  var canMail=yet.filter(function(x){return !!waAcctMailOf(x.f);});
+  var selN=canMail.filter(function(x){return WAA.sel[x.f.childId];}).length;
+  var tab=function(k,l,n){return '<button class="chip'+(WAA.show===k?' on':'')+'" data-waatab="'+k+'">'+esc(l)+'<span class="muted waa-n" style="margin-left:4px;">'+n+'</span></button>';};
+  var badge=function(s){
+    var col={qr:['#F1EFE8','#5F5E5A'],invite:s.bad?['#FCEBEB','#A32D2D']:['#E6F1FB','#185FA5'],never:['#FAEEDA','#854F0B'],ok:['#E6F4EA','#1E7A3C'],off:['#F1EFE8','#8E8A93']}[s.k];
+    return '<span class="pill" style="background:'+col[0]+';color:'+col[1]+';white-space:nowrap;">'+esc(s.t)+'</span>';
+  };
+  var acts=function(x){
+    var f=x.f,s=x.s,id=f.childId,b=[];
+    if(s.k==='qr'){
+      b.push('<button class="btn btn-sm btn-primary" data-waaqr="'+esc(id)+'">'+ic('printer')+'QR を印刷</button>');
+      if(WAA.admin)b.push('<button class="btn btn-sm" data-waapaper="'+esc(id)+'">紙で発行</button>');
+      b.push('<button class="btn btn-sm btn-ghost" data-waarenew="'+esc(id)+'" title="紙をなくした・ほかの方に渡ったとき">QR を作り直す</button>');
+    }else if(s.k==='invite'){
+      if(WAA.admin)b.push('<button class="btn btn-sm btn-primary" data-waainv1="'+esc(s.a.id)+'">招待を送り直す</button>');
+    }else if(s.k==='off'){
+      if(WAA.admin)b.push('<button class="btn btn-sm" data-waaon="'+esc(s.a.id)+'">戻す</button>');
+    }else{
+      b.push('<button class="btn btn-sm" data-waaguide="'+esc(s.a.id)+'">'+ic('printer')+'案内の紙を出す</button>');
+      if(WAA.admin)b.push('<button class="btn btn-sm btn-ghost" data-waapw="'+esc(s.a.id)+'">パスワードを作り直す</button>','<button class="btn btn-sm btn-ghost" data-waaoff="'+esc(s.a.id)+'">止める</button>');
+    }
+    return b.join('');
+  };
+  var row=function(x){
+    var f=x.f,s=x.s,mail=s.k==='qr'?waAcctMailOf(f):'',ck=s.k==='qr'&&WAA.admin&&WAA.invOk;
+    return '<div class="waa-row">'
+      +'<div class="waa-ck">'+(ck?(mail?'<input type="checkbox" data-waasel="'+esc(f.childId)+'"'+(WAA.sel[f.childId]?' checked':'')+' title="招待メールを送るご家庭に選ぶ">':'<span title="生徒情報にメールアドレスがありません" style="color:var(--tx3);">—</span>'):'')+'</div>'
+      +'<div class="waa-who"><div class="waa-nm" data-nolang>'+esc(waQrKidNames(f))+'</div>'
+        +'<div class="muted" style="font-size:11.8px;">'+esc((f.children||[]).map(function(k){return k.klass;}).filter(Boolean).join('・'))
+        +(s.k==='qr'?(mail?'　／　<span data-nolang>'+esc(mail)+'</span>':'　／　<span style="color:#A8701A;">メールアドレスなし</span>'):'')+'</div></div>'
+      +'<div class="waa-st">'+badge(s)+(s.sub?'<div class="muted" style="font-size:11.5px;margin-top:3px;" data-nolang>'+esc(s.sub)+'</div>':'')+'</div>'
+      +'<div class="waa-act">'+acts(x)+'</div></div>';
+  };
+  c.innerHTML='<h3>'+ic('users')+'保護者の未来WA 登録</h3>'
+    +'<div class="muted" style="margin:-4px 0 12px;font-size:12.5px;line-height:1.9;">ご家庭ごとに1つのアカウントで登録します（同じメール・同じ名字のごきょうだいは1つにまとまります）。下の一覧で、まだ登録していないご家庭に登録の案内を渡してください。</div>'
+    /* 進み具合 */
+    +'<div class="waa-sum"><div><div class="waa-big">'+nDone+' <span>/ '+inK.length+' 家庭</span></div><div class="muted" style="font-size:12px;">登録済み</div></div>'
+      +'<div class="pbar" style="flex:1;min-width:140px;"><div style="width:'+(inK.length?Math.round(nDone/inK.length*100):0)+'%"></div></div>'
+      +(kls.length>1?'<select id="waaKlass" style="width:auto;"><option value="">すべてのクラス</option>'+kls.map(function(k){return '<option value="'+esc(k)+'"'+(k===WAA.klass?' selected':'')+'>'+esc(k)+'</option>';}).join('')+'</select>':'')+'</div>'
+    +(nNever?'<div class="note-b" style="margin:10px 0 0;"><b>'+nNever+'家庭</b>は登録したけれど、まだ一度も入っていません。「案内の紙を出す」で入りかたをもう一度お渡しください。</div>':'')
+    /* 登録のしかた（3つ） */
+    +'<div class="waa-ways">'
+      +'<div class="waa-way"><div class="waa-wh"><span class="waa-no">1</span>登録用QRを配る<span class="pill" style="background:#ECE8F7;color:#5128C8;margin-left:6px;">おすすめ</span></div>'
+        +'<div class="muted">保護者がスマホのカメラで読むと未来WA が開き、メールアドレスとパスワードを決めるだけで登録できます。期限は'+esc(WAA.days)+'日・1回だけ使えます。</div>'
+        +(yet.length?'<button class="btn btn-primary btn-sm" id="waaQrAll">'+ic('printer')+'まだ登録していない '+yet.length+'家庭分を印刷</button>':'<div class="muted" style="font-size:12px;">配るご家庭はありません。</div>')+'</div>'
+      +'<div class="waa-way"><div class="waa-wh"><span class="waa-no">2</span>招待メールを送る</div>'
+        +'<div class="muted">生徒情報のメールアドレスに送ります。保護者はメールのリンクから自分でパスワードを決めます（7日間有効）。一覧の左のチェックで選びます。</div>'
+        +(WAA.admin&&WAA.invOk?'<button class="btn btn-sm" id="waaInv"'+(selN?'':' disabled')+'>'+ic('send')+(selN?'選んだ '+selN+'家庭に送る':'送るご家庭を一覧で選ぶ')+'</button>'
+          +(canMail.length?'<button class="btn btn-sm btn-ghost" id="waaSelAll">メールのある'+canMail.length+'家庭を全部選ぶ</button>':'')
+          :'<div class="muted" style="font-size:12px;">'+(WAA.admin?'いまは使えません。':'管理者だけが送れます。')+'</div>')+'</div>'
+      +'<div class="waa-way"><div class="waa-wh"><span class="waa-no">3</span>紙で発行する</div>'
+        +'<div class="muted">メールの無いご家庭など。園がはじめのパスワードを決めて、案内の紙を渡します。一覧の「紙で発行」から行います。</div>'
+        +(WAA.admin?'':'<div class="muted" style="font-size:12px;">管理者だけが発行できます。</div>')+'</div>'
+    +'</div>'
+    /* 一覧 */
+    +'<div class="chips" style="margin:16px 0 4px;display:flex;gap:6px;flex-wrap:wrap;">'
+      +tab('all','すべて',st.length)+tab('yet','まだ登録していない',st.filter(function(x){return x.s.k==='qr'||x.s.k==='invite';}).length)
+      +tab('done','登録済み',st.filter(function(x){return x.s.k==='ok'||x.s.k==='never'||x.s.k==='off';}).length)+'</div>'
+    +'<div class="waa-list">'+(shown.length?shown.map(row).join(''):'<div class="muted" style="font-size:12.5px;padding:10px 0;">当てはまるご家庭はありません。</div>')+'</div>'
+    +'<div id="waaMsg" class="muted" style="font-size:12px;margin-top:6px;"></div>';
+  waAcctWire(c);
+}
+function waAcctFam(id){return WAA.fam.filter(function(f){return String(f.childId)===String(id);})[0]||null;}
+function waAcctPar(id){return WAA.par.filter(function(x){return String(x.id)===String(id);})[0]||null;}
+function waAcctWire(c){
+  var q=function(sel,fn){c.querySelectorAll(sel).forEach(function(b){b.onclick=function(){fn(b);};});};
+  if($('#waaKlass'))$('#waaKlass').onchange=function(){WAA.klass=this.value;waAcctDraw();};
+  q('[data-waatab]',function(b){WAA.show=b.getAttribute('data-waatab');waAcctDraw();});
+  c.querySelectorAll('[data-waasel]').forEach(function(x){x.onchange=function(){WAA.sel[x.getAttribute('data-waasel')]=x.checked;waAcctDraw();};});
+  if($('#waaSelAll'))$('#waaSelAll').onclick=function(){WAA.fam.forEach(function(f){if(waAcctState(f).k==='qr'&&waAcctMailOf(f))WAA.sel[f.childId]=true;});waAcctDraw();};
+  if($('#waaQrAll'))$('#waaQrAll').onclick=function(){
+    waQrPrint(WAA.fam.filter(function(f){return waAcctState(f).k==='qr'&&(!WAA.klass||(f.children||[]).some(function(k){return k.klass===WAA.klass;}));}));};
+  q('[data-waaqr]',function(b){var f=waAcctFam(b.getAttribute('data-waaqr'));if(f)waQrModal(f);});
+  q('[data-waarenew]',function(b){
+    if(!confirm('このご家庭の登録用QRを作り直します。\n\n前に配った QR は使えなくなります（紙をなくした・ほかの方に渡ったときに使います）。よろしいですか？'))return;
+    b.disabled=true;
+    API.call('POST','/parents/join-qr/'+encodeURIComponent(b.getAttribute('data-waarenew'))+'/renew',{}).then(function(){
+      aiToast('登録用QRを作り直しました。新しい QR を印刷して渡してください');waAcctCard();
+    }).catch(function(e){alert(e.message);b.disabled=false;});});
+  if($('#waaInv'))$('#waaInv').onclick=function(){
+    var ids=WAA.fam.filter(function(f){return WAA.sel[f.childId]&&waAcctState(f).k==='qr'&&waAcctMailOf(f);}).map(function(f){return f.childId;});
+    if(!ids.length)return;
+    if(!confirm(ids.length+'家庭に、未来WA の招待メールを送ります。よろしいですか？'))return;
+    var bt=this;bt.disabled=true;$('#waaMsg').textContent='送っています…';
+    API.call('POST','/parents/invite',{childIds:ids}).then(function(j){
+      var sk=(j.skipped||[]).filter(function(x){return !/ごきょうだい/.test(x.why);});
+      WAA.sel={};
+      alert(j.sent.length+'家庭に招待メールを送りました。'+(sk.length?'\n\n送れなかったもの：\n'+sk.map(function(x){return '・'+(x.child||x.childId)+'：'+x.why;}).join('\n'):''));
+      waAcctCard();
+    }).catch(function(e){bt.disabled=false;$('#waaMsg').textContent=e.message;});};
+  q('[data-waainv1]',function(b){
+    if(!confirm('招待メールを送り直します。前のメールのリンクは使えなくなります。よろしいですか？'))return;
+    b.disabled=true;
+    API.call('POST','/parents/'+b.getAttribute('data-waainv1')+'/invite',{}).then(function(){aiToast('招待メールを送り直しました');waAcctCard();})
+      .catch(function(e){alert(e.message);b.disabled=false;});});
+  q('[data-waaguide]',function(b){var a=waAcctPar(b.getAttribute('data-waaguide'));if(a)waGuideModal({cid:a.child_ref,email:a.email,pw:'',own:a.must_change===false});});
+  q('[data-waaoff]',function(b){
+    if(!confirm('この保護者アカウントを止めます。\n\n保護者は未来WAに入れなくなります。連絡の記録は消えません。あとから戻せます。'))return;
+    API.call('DELETE','/parents/'+b.getAttribute('data-waaoff')).then(waAcctCard).catch(function(e){alert(e.message);});});
+  q('[data-waaon]',function(b){API.call('POST','/parents/'+b.getAttribute('data-waaon')+'/active',{active:true}).then(waAcctCard).catch(function(e){alert(e.message);});});
+  q('[data-waapw]',function(b){
+    var pw=prompt('新しいパスワードを入れてください（8文字以上）。\n\nいまのパスワードは分からなくても構いません。\n保護者は、次にログインしたときに必ず変更を求められます。','');
+    if(pw===null)return;
+    if(String(pw).length<8){alert('パスワードは8文字以上にしてください。');return;}
+    var a=waAcctPar(b.getAttribute('data-waapw'));
+    API.call('POST','/parents/'+b.getAttribute('data-waapw')+'/password',{password:pw}).then(function(j){
+      waAcctCard();waGuideModal({cid:a?a.child_ref:'',email:(j&&j.parent&&j.parent.email)||(a?a.email:''),pw:pw,title:'パスワードを作り直しました'});
+    }).catch(function(e){alert(e.message);});});
+  q('[data-waapaper]',function(b){waAcctPaper(waAcctFam(b.getAttribute('data-waapaper')));});
+}
+/* 紙で発行：メールアドレスとはじめのパスワードを園が決め、案内の紙を出す */
+function waAcctPaper(f){
+  if(!f)return;
+  var m=el('div',{class:'modal-bg'});$('#modalRoot').appendChild(m);
+  m.addEventListener('click',function(e){if(e.target===m)m.remove();});
+  m.innerHTML='<div class="modal" style="width:520px;"><h2 style="margin:0 0 6px;">紙で発行する</h2>'
+    +'<div class="muted" style="font-size:12.5px;line-height:1.8;margin-bottom:12px;"><b data-nolang>'+esc(waQrKidNames(f))+'</b> のご家庭のアカウントを作り、案内の紙を出します。保護者は、はじめてログインしたときに自分のパスワードに変えます。</div>'
+    +'<div class="field"><label>保護者のメールアドレス（ログインID）</label><input id="waapMail" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="hogosha@example.jp" value="'+esc(waAcctMailOf(f))+'"></div>'
+    +'<div class="field"><label>はじめのパスワード（8文字以上）</label><input id="waapPw" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="8文字以上"></div>'
+    +'<div id="waapMsg" style="color:#A32D2D;font-size:12.5px;min-height:18px;"></div>'
+    +'<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;"><button class="btn" id="waapNo">やめる</button><button class="btn btn-primary" id="waapGo">発行して案内の紙を出す</button></div></div>';
+  try{if(typeof langApply==='function')langApply(m);}catch(e){}
+  $('#waapNo').onclick=function(){m.remove();};
+  $('#waapGo').onclick=function(){
+    var mail=$('#waapMail').value.trim(),pw=$('#waapPw').value;
+    if(!mail||!pw){$('#waapMsg').textContent='メールアドレスとパスワードを入れてください';return;}
+    if(pw.length<8){$('#waapMsg').textContent='パスワードは8文字以上にしてください';return;}
+    var bt=this;bt.disabled=true;
+    API.call('POST','/parents',{email:mail,password:pw,childId:+f.childId}).then(function(){
+      m.remove();waAcctCard();waGuideModal({cid:f.childId,email:mail,pw:pw,title:'発行しました'});
+    }).catch(function(e){bt.disabled=false;$('#waapMsg').textContent=e.message;});
+  };
+}
+(function(){try{var st=document.createElement('style');st.textContent=''
+  +'.waa-sum{display:flex;align-items:center;gap:16px;flex-wrap:wrap;}'
+  +'.waa-big{font-size:26px;font-weight:700;line-height:1.1;}.waa-big span{font-size:13px;font-weight:500;color:var(--tx2);}'
+  +'.waa-ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:14px;}'
+  +'.waa-way{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;font-size:12.5px;line-height:1.75;}'
+  +'.waa-way .btn{align-self:flex-start;}'
+  +'.waa-wh{font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:6px;color:var(--tx);}'
+  +'.waa-no{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:#5128C8;color:#fff;font-size:11.5px;}'
+  +'.waa-row{display:grid;grid-template-columns:26px minmax(0,1.1fr) minmax(0,1.3fr) 380px;gap:10px;align-items:center;border-top:1px solid var(--line);padding:10px 0;}'
+  +'.chip.on .waa-n{color:inherit;opacity:.8;}'
+  +'.waa-nm{font-weight:700;font-size:13.5px;}'
+  +'.waa-act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;}'
+  +'.waa-ck input{width:17px;height:17px;accent-color:#5128C8;}'
+  +'@media(max-width:760px){.waa-row{grid-template-columns:26px 1fr;}.waa-st,.waa-act{grid-column:2;}.waa-act{justify-content:flex-start;}}';
+  document.head.appendChild(st);}catch(e){}})();
 /* 印刷・画面に出す大きさの QR を作る（読み取りやすいよう誤り訂正は M・余白つき） */
 function waQrUri(text,size,cb){
   if(typeof QRCode==='undefined'){cb(null);return;}
