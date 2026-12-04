@@ -13369,6 +13369,7 @@ function renderMenu(){
    先生が毎日つかう画面から順に埋めています。
    園長・管理者だけが使う画面（監査・請求・営業）は、まだ入れていません。 */
 var EN_DICT={
+'欠席・遅刻の連絡の期限':'Deadline for absence and lateness notices','前日まで':'By the day before','当日の決めた時刻まで':'By a set time on the day','自分で書く':'Write your own','出さない':'Do not show','当日の何時まで':'By what time on the day','出す文（120文字まで）':'Text to show (up to 120 characters)','保護者に出る文：':'Text shown to parents: ','保護者の未来WA の「出欠・連絡」の上に出す、連絡の期限の文を選びます。':'Choose the deadline text shown above “Attendance” in the parent’s Mirai WA.',
 '園から保護者へ':'From school to parents','保護者から園へ':'From parents to school','届くもの':'What arrives','Miralink のどこで':'Where in Miralink','保護者の未来WA の画面':'The parent Mirai WA app','保護者のスマホでは、下の5つのタブに分かれています。':'On the parent’s phone, it is split into the five tabs below.','未来WA を開く（mirai-wa.com）':'Open Mirai WA (mirai-wa.com)','Miralink で入れたものが、保護者の未来WA に届きます。保護者が未来WA で送ったものは、Miralink に届きます。':'What you enter in Miralink reaches the parent’s Mirai WA, and what parents send in Mirai WA arrives in Miralink.',
 '保護者の未来WA 登録':'Parent registration for Mirai WA','登録用QRを配る':'Hand out registration QR codes','招待メールを送る':'Send invitation emails','紙で発行する':'Issue on paper','紙で発行':'Issue on paper','QR を印刷':'Print QR','QR を作り直す':'Remake QR','案内の紙を出す':'Print guide sheet','招待を送り直す':'Resend invitation','まだ登録していない':'Not registered yet','招待メールを送りました':'Invitation sent','登録済み・まだ一度も入っていません':'Registered, never signed in','メールアドレスなし':'No email address','発行して案内の紙を出す':'Issue and print guide sheet','当てはまるご家庭はありません。':'No matching families.','配るご家庭はありません。':'No families to hand out to.','管理者だけが送れます。':'Only administrators can send.','管理者だけが発行できます。':'Only administrators can issue.','送るご家庭を一覧で選ぶ':'Select families in the list','ご家庭ごとに1つのアカウントで登録します（同じメール・同じ名字のごきょうだいは1つにまとまります）。下の一覧で、まだ登録していないご家庭に登録の案内を渡してください。':'Each family registers with one account (siblings with the same email and surname share it). Use the list below to give registration guidance to families who have not registered yet.','生徒情報のメールアドレスに送ります。保護者はメールのリンクから自分でパスワードを決めます（7日間有効）。一覧の左のチェックで選びます。':'Sent to the email address in student info. Parents set their own password from the link (valid 7 days). Select families with the checkboxes on the left of the list.','メールの無いご家庭など。園がはじめのパスワードを決めて、案内の紙を渡します。一覧の「紙で発行」から行います。':'For families without email, etc. The school sets an initial password and hands out a guide sheet. Use “Issue on paper” in the list.',
 'では保護者が保育園からのメッセージを受け取ることができます。':' lets parents receive messages from the nursery school.','この画面では、未来WAの使用方法、アカウントの作成ができます。':'On this screen you can see how to use Mirai WA and create accounts.',
@@ -22713,6 +22714,7 @@ function renderWaOpen(){
         +(function(rows){return '<div class="scrollx"><table><thead><tr><th>届くもの</th><th>Miralink のどこで</th></tr></thead><tbody>'
           +rows.map(function(x){return '<tr><td style="font-weight:600;">'+esc(x[0])+'</td><td class="muted">'+esc(x[1])+'</td></tr>';}).join('')+'</tbody></table></div>';})(WA_FROM_PARENT)
       +'</div>'
+      +waAbsDueCard()
       +'<div class="card"><h3>'+ic('users')+'保護者の未来WA の画面</h3>'
         +'<div class="muted" style="margin:-4px 0 10px;">保護者のスマホでは、下の5つのタブに分かれています。</div>'
         +WA_TABS_PARENT.map(function(x){return '<div style="border-top:1px solid var(--line);padding:9px 0;display:flex;gap:12px;flex-wrap:wrap;">'
@@ -22727,6 +22729,41 @@ function renderWaOpen(){
   if(WA_VIEW==='accounts')waAcctCard();
   if(WA_VIEW==='manual')waManualLoad();
   /* スクール用 未来WA（creator.html）の枠は、12/04 に外した（ストア・イベントを外したため） */
+  if(WA_VIEW==='about')waAbsDueWire();
+}
+/* ══ 欠席・遅刻の連絡の期限（2026-12-04 安田さん「園によって連絡の期限が違うから Miralink から設定できるとベスト」）══
+   未来WA の「出欠・連絡」の上に出す文を、園が選ぶ。settings.absDue＝{k:'prev'|'time'|'free'|'none', t:'08:30', x:'自由な文'}。
+   未来WA には SETTINGS_PUBLIC で渡す（サーバの parent.js）。送れる時刻を止めるものではなく、ご家庭へのお願いの文 */
+var ABS_DUE_OPTS=[['prev','前日まで','「前日までのご連絡にご協力ください。」'],['time','当日の決めた時刻まで','「当日の8:30までにご連絡ください。」'],['free','自分で書く','園で決めた文をそのまま出します'],['none','出さない','期限の文は出しません']];
+function absDueGet(){var a=(SET&&SET.absDue)||null;return (a&&typeof a==='object')?a:{k:'prev'};}
+function absDuePreview(a){
+  if(a.k==='none')return '（期限の文は出しません）';
+  if(a.k==='time')return '当日の'+String(a.t||'8:30').replace(/^0/,'')+'までにご連絡ください。';
+  if(a.k==='free')return String(a.x||'').trim()||'（文を入れてください）';
+  return '前日までのご連絡にご協力ください。';
+}
+function waAbsDueCard(){
+  var a=absDueGet(),can=(typeof isBoss!=='function'||isBoss());
+  return '<div class="card" id="absDueCard"><h3>'+ic('gear')+'欠席・遅刻の連絡の期限</h3>'
+    +'<div class="muted" style="font-size:12.5px;margin:-4px 0 12px;line-height:1.8;">保護者の未来WA の「出欠・連絡」の上に出す、連絡の期限の文を選びます。'+(can?'':'（変えられるのは園長・管理者です）')+'</div>'
+    +'<div class="tmode-opts">'+ABS_DUE_OPTS.map(function(o){return '<button type="button" class="tmode-o'+(o[0]===a.k?' on':'')+'" data-absdue="'+o[0]+'"'+(can?'':' disabled')+'>'
+      +'<span class="tmode-r"></span><span class="tmode-b"><b>'+esc(o[1])+'</b><small>'+esc(o[2])+'</small></span></button>';}).join('')+'</div>'
+    +(a.k==='time'?'<div class="field" style="margin:12px 0 0;max-width:220px;"><label>当日の何時まで</label><input type="time" id="absDueT" value="'+esc(a.t||'08:30')+'"'+(can?'':' disabled')+'></div>':'')
+    +(a.k==='free'?'<div class="field" style="margin:12px 0 0;"><label>出す文（120文字まで）</label><input id="absDueX" maxlength="120" value="'+esc(a.x||'')+'" placeholder="例：欠席・遅刻のご連絡は、当日の朝9時までにお願いします。"'+(can?'':' disabled')+'></div>':'')
+    +'<div style="margin-top:12px;font-size:12.5px;padding:10px 12px;border-radius:10px;background:#F4F7FB;"><span class="muted">保護者に出る文：</span>送信すると、園のホームにすぐ届き、園の出席簿に自動で入ります。<b id="absDuePrev">'+esc(absDuePreview(a))+'</b></div>'
+    +'</div>';
+}
+function waAbsDueWire(){
+  var c=$('#absDueCard');if(!c)return;
+  var save=function(a,msg){
+    if(typeof isBoss==='function'&&!isBoss()){alert('連絡の期限を変えられるのは、園長・管理者です。');return false;}
+    SET.absDue=a;DB.settings=SET;if(msg&&typeof toastAI==='function')toastAI(msg);return true;};
+  c.querySelectorAll('[data-absdue]').forEach(function(b){b.onclick=function(){
+    var k=b.getAttribute('data-absdue'),a=absDueGet();if(k===a.k)return;
+    var n={k:k};if(k==='time')n.t=a.t||'08:30';if(k==='free')n.x=a.x||'';
+    if(save(n,'未来WA の連絡の期限を変えました')){c.outerHTML=waAbsDueCard();waAbsDueWire();}};});
+  var t=$('#absDueT');if(t)t.onchange=function(){if(!/^\d{1,2}:\d{2}$/.test(t.value))return;var a=absDueGet();a.t=t.value;if(save(a,'時刻を保存しました'))$('#absDuePrev').textContent=absDuePreview(a);};
+  var x=$('#absDueX');if(x)x.onchange=function(){var a=absDueGet();a.x=String(x.value||'').trim().slice(0,120);if(save(a,'文を保存しました'))$('#absDuePrev').textContent=absDuePreview(a);};
 }
 /* 使用マニュアル。手引き（manual-wa.html）から、章と項目を読み取って一覧にする。
    手引きを直せば、ここも同じ中身になる（2か所に書かない） */

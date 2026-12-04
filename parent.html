@@ -774,6 +774,12 @@
 
   .bloom-empty svg{opacity:.5;}
   .fab,#waHelpFab{background:var(--wa-pri)!important;}
+  /* ★iPhone の日付・時刻の欄（type=date/time）は、自分の幅より縮まないので、2列の欄や枠からはみ出していた（2026-12-04）。
+     見た目の部品を外し、欄の幅いっぱいに収める。並びの中の欄も縮めてよいことにする */
+  input[type=date],input[type=time],input[type=month],input[type=datetime-local]{-webkit-appearance:none;appearance:none;
+    display:block;width:100%;max-width:100%;min-width:0;min-height:46px;text-align:left;line-height:1.4;background:#fff;}
+  input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:left;}
+  .field,.grid>*,.row>*{min-width:0;}
   /* 中身が短い画面で、下のタブが画面のまんなかに浮いていた（2026-12-04）。#root を伸ばしてタブを下に置く */
   .phone{min-height:100vh;min-height:100dvh;}
   #root{flex:1;display:flex;flex-direction:column;min-height:0;}
@@ -3856,6 +3862,7 @@ function langToggleHTML(){
 function langToggleWire(){ var b=document.getElementById('langTg'); if(b)b.onclick=function(){ langSet(langNow()==='en'?'ja':'en'); }; }
 /* 英語の辞書。鍵は日本語そのもの。無いことばは日本語のまま出る。 */
 var EN_DICT={
+'当日の':'by ','までにご連絡ください。':' on the day.',
 '新しい特集が届くと、ここに並びます。':'New features will appear here.',
 '未来WAは、園と保護者の方をつなぐ連絡のサービスです。':'Mirai WA is a communication service that connects schools and parents.','提携園にご通園のご家庭には、園からのおたより・お知らせ、園との個別のメッセージ、出欠・連絡、連絡帳、成長の記録、園のカレンダー、保育料のご請求、写真、Miralink File（園からの書類・資料）が、提携園から共有されます。出欠・連絡と連絡帳は、この画面から園へお送りいただけます。':'Families whose child attends a partner school receive newsletters and notices, personal messages with the school, attendance notices, the contact book, growth records, the school calendar, tuition bills, photos, and Miralink File (documents from the school). Attendance notices and the contact book can be sent to the school from this screen.','あわせて「特集」で、子育て・保育に関わる事業者の取り組みをご紹介します。':'In “Features”, we also introduce work by companies involved in parenting and childcare.','お預かりした情報は、お子さまが通う':'The information we hold is handled by your child’s ','と、未来WAを運営する当社が扱います。写真や保育料をカードでお支払いいただくときは、決済のために':' and by us, the operator of Mirai WA. When you pay for photos or tuition by card, we pass the necessary information to a ','決済代行会社':'payment processor','へ必要な情報をお渡しします。':' to process the payment.','どのお知らせや画面がよく見られているかを数えて、改善に使います。':'We count which notices and screens are viewed most and use this to improve the service.','言葉の切り替えなど、この端末だけで使う設定は、お使いの':'Settings used only on this device, such as the language, are stored ','出欠・連絡、連絡帳、園とのメッセージ、写真のご購入':'attendance notices, the contact book, messages with the school, and photo purchases',
 
@@ -7252,6 +7259,15 @@ function wirePortal(c){
   if(tab==='me'){w(function(){wireMe(c);});w(function(){wirePhoto(c);});}
 }
 
+/* 欠席・遅刻の連絡の期限の文（園が Miralink の「未来WAとは？」で決める）。決めていなければ、これまでどおり「前日まで」 */
+function waAbsDueText(){
+  var a=null;try{a=(stGet('settings',{})||{}).absDue;}catch(e){}
+  if(!a||typeof a!=='object')return '前日までのご連絡にご協力ください。';
+  if(a.k==='none')return '';
+  if(a.k==='time'&&/^\d{1,2}:\d{2}$/.test(String(a.t||'')))return '当日の'+String(a.t).replace(/^0/,'')+'までにご連絡ください。';
+  if(a.k==='free'&&String(a.x||'').trim())return String(a.x).trim().slice(0,120);
+  return '前日までのご連絡にご協力ください。';
+}
 /* ---- ホームのまとめ（2026-12-01）---- */
 /* 新しいお知らせを3件まで。全部は「お知らせ」タブで */
 function waHomeNewsHTML(c){
@@ -7886,7 +7902,8 @@ function attHTML(c){
      日本語のときは、これまでどおり全角の空き */
   var sep=(langNow()==='en')?' ':'　';
   return '<div class="card"><h2 class="sec sec-o">📅 出欠・連絡</h2>'
-    +'<div class="info" style="margin-bottom:8px;">送信すると、園のホームにすぐ届き、園の出席簿に自動で入ります。前日までのご連絡にご協力ください。</div>'
+    /* 連絡の期限は園ごとにちがうので、Miralink で園が決めた文を出す（settings.absDue・2026-12-04 安田さん） */
+    +'<div class="info" style="margin-bottom:8px;">送信すると、園のホームにすぐ届き、園の出席簿に自動で入ります。'+esc(waAbsDueText())+'</div>'
     /* この画面は園の記録に入るまで時間差がない前提だが、見るのは職員が画面を開いたとき。
        急を要するものは電話でないと届かないため、送信欄の手前で必ず目に入るところに置く */
     +'<div class="info-urg" style="margin-bottom:14px;">☎️ 急なご連絡（体調の急変・けが）は、お電話でお願いします。</div>'
