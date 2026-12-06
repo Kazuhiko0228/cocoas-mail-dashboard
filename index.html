@@ -51,6 +51,8 @@
 .obw-pill{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:50;background:#4A3FB8;color:#fff;border:0;border-radius:99px;padding:11px 18px;font:inherit;font-size:13px;font-weight:700;box-shadow:0 6px 18px rgba(74,63,184,.35);cursor:pointer}
 .obw-pill b{background:rgba(255,255,255,.2);border-radius:99px;padding:1px 8px;margin-left:4px}
 </style>
+<!-- アプリ（iPhone・iPad・Android）で開いたときだけ働く橋渡し。ブラウザでは何もしない（2026-12-06） -->
+<script src="native-shim.js"></script>
 <script>document.documentElement.className+=' egboot';
 /* 何かで止まっても必ず外す。数えはじめは、ページを読み終えてから（遅い回線で、読み終える前に外れないように） */
 document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){document.documentElement.classList.remove('egboot');},5000);});</script>
@@ -8933,28 +8935,59 @@ var THERMO={
     return 'このブラウザは体温計との接続に対応していません。Chrome か Edge をお使いください。';
   },
   connected:function(){ return !!(THERMO.dev&&THERMO.dev.gatt&&THERMO.dev.gatt.connected); },
+  /* 使える状態か。測り終えて体温計が通信を切っていても、選んだ体温計を覚えていて裏でつなぎ直している間は「つながっている」扱いにする
+     （★切れるたびに「体温計につないでいないため、手で入力」と出ていた。2026-12-06） */
+  ready:function(){ return THERMO.connected()||!!(THERMO.dev&&THERMO.dev.gatt); },
 
   /* つなぐ。ブラウザの決まりで、職員が押した直後にしか呼べない。
-     朝に1回つなげば、その日はつながったまま使える。 */
+     朝に1回つなげば、その日はつながったまま使える。
+     ★体温計の多くは、測り終えて値を送ると通信を切る（電池を持たせるため）。前は切れたら
+       「接続が切れました」と出すだけで、測るたびに「体温計につなぐ」を押し直す必要があった。
+       一度選んだ体温計は覚えておき、切れたら裏で何度でもつなぎ直す（2026-12-06 安田さん「手入力がなくなってシームレスになるのが大切」）。
+     ★ガンタイプの Jumper（Amazon で手に入る「My Thermometer」）は共通の決まり（HTP）ではなく
+       独自の形で送ってくるので、一覧に出なかった。名前と独自の窓口でも探せるようにした（2026-12-06）。 */
   connect:function(done){
     done=done||function(){};
     if(!THERMO.supported()){done(false,THERMO.why());return;}
     navigator.bluetooth.requestDevice({
-      filters:[{services:[THERMO.SERVICE]}],
-      optionalServices:[THERMO.SERVICE]
+      filters:[{services:[THERMO.SERVICE]},{services:[THERMO.JUMPER.SVC]},{name:THERMO.JUMPER.NAME}],
+      optionalServices:[THERMO.SERVICE,THERMO.JUMPER.SVC]
     }).then(function(d){
-      THERMO.dev=d;
+      THERMO.dev=d;THERMO.retryN=0;
       d.addEventListener('gattserverdisconnected',function(){
         THERMO.ch=null;THERMO.chI=null;
-        try{aiToast('体温計との接続が切れました');}catch(e){}
         try{thFlowRender();}catch(e){}
+        THERMO.retry();
       });
-      return d.gatt.connect();
-    }).then(function(g){ return g.getPrimaryService(THERMO.SERVICE); })
-      .then(function(sv){
+      return THERMO.attach(d);
+    }).then(function(){ done(true,''); })
+      .catch(function(e){
+        var m=String(e&&e.message||e);
+        if(/cancell?ed|User cancelled/i.test(m))done(false,'');
+        else done(false,'つながりませんでした：'+m);
+      });
+  },
+  JUMPER:{NAME:'My Thermometer',SVC:'cdeacb80-5235-4c07-8846-93a37ee6b86d',NOTIFY:'cdeacb81-5235-4c07-8846-93a37ee6b86d'},
+  retryN:0, retryT:null,
+  /* 切れた体温計に、裏でつなぎ直す。体温計は測るときだけ電源が入るので、少し待ってはためすのを続ける */
+  retry:function(){
+    clearTimeout(THERMO.retryT);
+    var d=THERMO.dev;if(!d||!d.gatt)return;
+    var wait=Math.min(10000,1500+THERMO.retryN*1000);
+    THERMO.retryT=setTimeout(function(){
+      if(THERMO.dev!==d||THERMO.connected())return;
+      THERMO.retryN++;
+      THERMO.attach(d).then(function(){THERMO.retryN=0;try{thFlowRender();}catch(e){}})
+        .catch(function(){THERMO.retry();});
+    },wait);
+  },
+  /* つないで、値を受け取る口を開く。共通の決まり（HTP）が無ければ Jumper の独自の口をためす */
+  attach:function(d){
+    return d.gatt.connect().then(function(g){
+      return g.getPrimaryService(THERMO.SERVICE).then(function(sv){
         /* 測定完了の値。機種によっては測定中の値も流れてくる。 */
         return sv.getCharacteristic(THERMO.MEASURE).then(function(c){
-          THERMO.ch=c;
+          THERMO.ch=c;THERMO.kind='htp';
           c.addEventListener('characteristicvaluechanged',function(e){
             THERMO.handle(e.target.value,true);
           });
@@ -8968,16 +9001,32 @@ var THERMO={
             return c2.startNotifications();
           }).catch(function(){ /* 測定中の値を出さない機種もある。無くてよい */ });
         });
-      })
-      .then(function(){ done(true,''); })
-      .catch(function(e){
-        var m=String(e&&e.message||e);
-        if(/cancell?ed|User cancelled/i.test(m))done(false,'');
-        else done(false,'つながりませんでした：'+m);
+      }).catch(function(){
+        return g.getPrimaryService(THERMO.JUMPER.SVC).then(function(sv){
+          return sv.getCharacteristic(THERMO.JUMPER.NOTIFY);
+        }).then(function(c){
+          THERMO.ch=c;THERMO.kind='jumper';
+          c.addEventListener('characteristicvaluechanged',function(e){
+            var v=THERMO.parseJumper(e.target.value);
+            if(v!=null)THERMO.take(v,true);
+          });
+          return c.startNotifications();
+        });
       });
+    });
+  },
+  /* Jumper の値：先頭が 0xAA の行だけが体温。3・4バイト目が 100倍した摂氏 */
+  parseJumper:function(dv){
+    try{
+      if(!dv||dv.byteLength<4||dv.getUint8(0)!==0xAA)return null;
+      var val=((dv.getUint8(2)<<8)+dv.getUint8(3))/100;
+      if(!isFinite(val)||val<25||val>45)return null;
+      return Math.round(val*10)/10;
+    }catch(e){ return null; }
   },
   disconnect:function(){
-    try{ if(THERMO.dev&&THERMO.dev.gatt&&THERMO.dev.gatt.connected)THERMO.dev.gatt.disconnect(); }catch(e){}
+    clearTimeout(THERMO.retryT);var dv=THERMO.dev;THERMO.dev=null;
+    try{ if(dv&&dv.gatt&&dv.gatt.connected)dv.gatt.disconnect(); }catch(e){}
     THERMO.dev=null;THERMO.ch=null;THERMO.chI=null;
   },
 
@@ -8988,6 +9037,9 @@ var THERMO={
   handle:function(dv,final){
     var v=THERMO.parse(dv);
     if(v==null)return;
+    THERMO.take(v,final);
+  },
+  take:function(v,final){
     THERMO.last={c:v,at:new Date(),final:!!final};
     if(THERMO.cb)THERMO.cb(v,!!final);
   },
@@ -9182,7 +9234,7 @@ function thFlowRender(){
     return '<div style="background:#fff;border-radius:16px;max-width:460px;width:100%;'
       +'padding:26px 24px;box-shadow:0 18px 50px rgba(0,0,0,.3);text-align:center;">'+inner+'</div>';
   };
-  var conn=THERMO.connected();
+  var conn=THERMO.ready();
   var cur=thSlotVal();
   var html='';
 
@@ -9299,7 +9351,7 @@ function thFlowRender(){
 })();
 /* 検温の入り口を、登園シートの上に置く */
 function thermoBarHTML(){
-  var on=THERMO.connected(), sup=THERMO.supported();
+  var on=THERMO.ready(), sup=THERMO.supported();
   return '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;'
     +'background:'+(on?'#E5F3ED':'#F4F6F8')+';border:1px solid '+(on?'#9FD9C1':'#E2E5EA')+';'
     +'border-radius:10px;padding:9px 13px;margin-bottom:12px;font-size:12.5px;">'
