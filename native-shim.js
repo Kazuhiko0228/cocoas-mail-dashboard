@@ -8,6 +8,7 @@
      ・別窓で開く（window.open）
      ・Bluetooth の体温計（navigator.bluetooth。Safari にはそもそも無い）
      ・共有（navigator.share。Android の WebView には無い）
+     ・声を文字にする・読み上げ（声で記録する。webkitSpeechRecognition は名前だけで動かず、speechSynthesis は無い）
    これらを、アプリの機能（Capacitor のプラグイン）につなぎ替える。
    画面側のコードは書き換えない。ブラウザで開いたときは、ここは何もしない。
    ES5 で書く（古い端末でも読み込みで止まらないように）。
@@ -242,5 +243,96 @@
       }
     };
     try{Object.defineProperty(navigator,'bluetooth',{value:BT,configurable:true,writable:true});}catch(e){try{navigator.bluetooth=BT;}catch(e2){}}
+  }
+
+  /* ── 声を文字にする・読み上げる（声で記録する・話して文案を作る。2026-12-06）──
+     アプリの中の画面では、webkitSpeechRecognition は名前だけあって動かず（押しても何も起きない）、
+     speechSynthesis（読み上げ）は仕組みごと無い。どちらも、ブラウザと同じ形のものをアプリの部品で作って差し替える。
+     画面側（aiVoiceRecStart・aiVoiceSay）は1行も変えずに済む。
+     ・Android：話し終えて黙ると、端末が聞くのをやめて確定した文を返す。そのたびに終わり（onend）を出す
+       ★途中の文（話しながら出る文字）も取る形にすると、聞き取れなかったときの知らせが部品の中で捨てられ、
+       終わりが来ないまま「聞いています…」で止まる。確実に終わりが来るほうを選んだ（途中の文字は出ない）
+     ・iPhone・iPad：止めるまで聞き続け、話しながら文字が出る。止めたら、最後の文を確定にして終わりを出す */
+  var SRP=P.SpeechRecognition,TTS=P.TextToSpeech;
+  if(SRP){
+    var srErr=function(m){
+      m=String(m||'');
+      if(/permission|denied|not authorized|Missing/i.test(m))return 'not-allowed';
+      if(/No speech|No match|didn't understand|no speech detected/i.test(m))return 'no-speech';
+      return 'network';
+    };
+    var SR=function(){this.lang='ja-JP';this.interimResults=false;this.continuous=false;this.maxAlternatives=1;
+      this.onresult=null;this.onerror=null;this.onend=null;this.onstart=null;this._on=false;this._hs=[];this._last='';};
+    SR.prototype._emit=function(txt,fin){
+      if(!this.onresult)return;
+      var r=[{transcript:txt,confidence:1}];r.isFinal=!!fin;
+      var list=[r];
+      try{this.onresult({results:list,resultIndex:0});}catch(e){}
+    };
+    SR.prototype._finish=function(err){
+      if(!this._on)return;
+      this._on=false;
+      var me=this;
+      this._hs.forEach(function(h){try{h.remove();}catch(e){}});this._hs=[];
+      if(err&&me.onerror){try{me.onerror({error:err});}catch(e){}}
+      if(me.onend){try{me.onend({});}catch(e){}}
+    };
+    SR.prototype.start=function(){
+      if(this._on)throw new Error('already started');
+      var me=this;me._on=true;me._last='';me._aborted=false;
+      var lang=me.lang||'ja-JP';
+      var perm=SRP.requestPermissions?SRP.requestPermissions():Promise.resolve({speechRecognition:'granted'});
+      perm.then(function(p){
+        if(p&&p.speechRecognition&&p.speechRecognition!=='granted'){me._finish('not-allowed');return;}
+        if(!me._on)return;
+        if(me.onstart){try{me.onstart({});}catch(e){}}
+        if(PF==='ios'){
+          /* 話しながら文字が届く。止められた（stopped）ら、少し待って最後の文を確定にする */
+          var h1=SRP.addListener('partialResults',function(d){
+            if(!me._on||me._aborted)return;
+            var t=(d&&d.matches&&d.matches[0])||'';me._last=t;me._emit(t,false);
+          });
+          var h2=SRP.addListener('listeningState',function(d){
+            if(!d||d.status!=='stopped')return;
+            setTimeout(function(){if(!me._on)return;if(!me._aborted&&me._last)me._emit(me._last,true);me._finish(me._aborted?'aborted':null);},600);
+          });
+          Promise.all([h1,h2]).then(function(hs){me._hs=hs;if(!me._on)hs.forEach(function(h){try{h.remove();}catch(e){}});});
+          SRP.start({language:lang,maxResults:1,popup:false,partialResults:true}).catch(function(e){me._finish(srErr(e&&e.message));});
+        }else{
+          SRP.start({language:lang,maxResults:1,popup:false,partialResults:false}).then(function(r){
+            if(!me._on)return;
+            var t=(r&&r.matches&&r.matches[0])||'';
+            if(me._aborted){me._finish('aborted');return;}
+            if(t){me._emit(t,true);me._finish(null);}else me._finish('no-speech');
+          },function(e){
+            if(!me._on)return;
+            var c=me._aborted?'aborted':srErr(e&&e.message);
+            /* ★端末の聞き取りが混んでいると、すぐ失敗が返る。画面は止めるまで聞き直すので、間を置かないと空回りする */
+            if(c==='network')setTimeout(function(){me._finish(c);},800);else me._finish(c);
+          });
+        }
+      },function(){me._finish('not-allowed');});
+    };
+    SR.prototype.stop=function(){try{SRP.stop();}catch(e){}};
+    SR.prototype.abort=function(){this._aborted=true;try{SRP.stop();}catch(e){}var me=this;setTimeout(function(){me._finish('aborted');},1500);};
+    try{Object.defineProperty(window,'SpeechRecognition',{value:SR,configurable:true,writable:true});
+      Object.defineProperty(window,'webkitSpeechRecognition',{value:SR,configurable:true,writable:true});}catch(e){window.SpeechRecognition=window.webkitSpeechRecognition=SR;}
+  }
+  if(TTS){
+    var UT=function(t){this.text=String(t==null?'':t);this.lang='ja-JP';this.rate=1;this.pitch=1;this.volume=1;this.onend=null;this.onerror=null;this.onstart=null;};
+    var cur=null;
+    var SS={speaking:false,pending:false,paused:false,
+      getVoices:function(){return [];},
+      speak:function(u){
+        cur=u;SS.speaking=true;
+        if(u.onstart){try{u.onstart({});}catch(e){}}
+        TTS.speak({text:u.text,lang:u.lang||'ja-JP',rate:Math.max(0.1,Math.min(2,Number(u.rate)||1)),pitch:Number(u.pitch)||1,volume:Number(u.volume)||1})
+          .then(function(){if(cur===u){cur=null;SS.speaking=false;}if(u.onend){try{u.onend({});}catch(e){}}},
+                function(e){if(cur===u){cur=null;SS.speaking=false;}if(u.onerror){try{u.onerror({error:String(e&&e.message||e)});}catch(x){}}});
+      },
+      cancel:function(){cur=null;SS.speaking=false;try{TTS.stop();}catch(e){}},
+      pause:function(){},resume:function(){}};
+    try{Object.defineProperty(window,'speechSynthesis',{value:SS,configurable:true,writable:true});
+      Object.defineProperty(window,'SpeechSynthesisUtterance',{value:UT,configurable:true,writable:true});}catch(e){window.speechSynthesis=SS;window.SpeechSynthesisUtterance=UT;}
   }
 })();
