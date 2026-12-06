@@ -798,6 +798,19 @@
   /* 中身が短い画面で、下のタブが画面のまんなかに浮いていた（2026-12-04）。#root を伸ばしてタブを下に置く */
   .phone{min-height:100vh;min-height:100dvh;}
   #root{flex:1;display:flex;flex-direction:column;min-height:0;}
+  /* ★下のタブが画面のまんなかに浮き、その下にページの続きや空白が見えていた（2026-12-06 安田さんのご指摘・iPhone）。
+     ページ全体を動かす作りで、タブを sticky で下に留めていたため、iPhone の Safari が
+     スクロールに合わせて下のバーを出し入れすると、画面の高さが変わってタブが取り残されていた。
+     スマホでタブのある画面だけ、ページ全体は動かさず、中身の枠（#scroll）だけを動かす。
+     タブは枠の外の最後の段なので、いつも画面のいちばん下にある。上の帯も上に留まる */
+  @media(max-width:859px){
+    html:has(#root .tabbar),html:has(#root .tabbar) body{height:100%;overflow:hidden;overscroll-behavior:none;}
+    html:has(#root .tabbar) .phone{height:100vh;height:100dvh;min-height:0;overflow:hidden;}
+    #root:has(.tabbar){flex:1;min-height:0;}
+    #root:has(.tabbar) .shell{flex:1;min-height:0;}
+    #root:has(.tabbar) .scroll{min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;}
+    #root:has(.tabbar) .tabbar{position:relative;bottom:auto;flex-shrink:0;}
+  }
   .langtg span.on{background:var(--wa-blue);}
   /* 上の帯：花のボタンは下のタブと同じ役目なので出さず、文字のロゴを左に */
   .topbar .bloom{display:none;}
@@ -1587,6 +1600,11 @@ var tab='home', authView='login', resetSent=false;
 /* 園とつながっていなくても使える。未来WAは一般の保護者向けにも開いている */
 function isGuest(){return false;}
 var lastTab=null;
+/* いちばん上へ戻す。スマホでは中身の枠（#scroll）が動き、PC ではページ全体が動くので両方を戻す */
+function waScrollTop(){
+  try{var sc=document.getElementById('scroll');if(sc)sc.scrollTop=0;}catch(e){}
+  try{window.scrollTo(0,0);}catch(e){}
+}
 function render(){
   tab=waTabFix(tab);
   setTimeout(function(){try{wtuiWire();}catch(e){}},0);
@@ -1609,7 +1627,7 @@ function render(){
   if(c&&waPwMustNeed()){
     document.getElementById('root').innerHTML=waPwMustHTML();waPwMustWire();
     var fb0=document.getElementById('waHelpFab'); if(fb0)fb0.style.display='none';
-    try{window.scrollTo(0,0);}catch(e){}
+    waScrollTop();
     return;
   }
   /* まだご同意をいただいていない、または規約の版が上がったときは、
@@ -1619,19 +1637,23 @@ function render(){
     wireConsent();
     /* 同意をいただく前は、使い方の丸ボタンを重ねない */
     var fb=document.getElementById('waHelpFab'); if(fb)fb.style.display='none';
-    try{window.scrollTo(0,0);}catch(e){}
+    waScrollTop();
     return;
   }
   /* つながっていないのにスクールを開こうとしたら、ストアへ寄せる（白紙を出さない） */
   /* 出欠の連絡や購入は別の画面で保存されるので、画面を作る前にまとめて数える */
   try{ptSync();}catch(e){}
+  /* ★作り直すと中身の枠も新しくなり、同じタブの中で何かを押すたびに先頭へ戻ってしまう。
+     同じタブのときは、作り直す前の位置に戻す */
+  var keepY=0;try{var sc0=document.getElementById('scroll');if(sc0&&lastTab===tab)keepY=sc0.scrollTop;}catch(e){}
   document.getElementById('root').innerHTML=portalHTML(c);
   wirePortal(c);
+  if(keepY){try{document.getElementById('scroll').scrollTop=keepY;}catch(e){}}
   /* ご案内の書き方が変わったときは、一度だけお知らせする。ご同意はやり直さない */
   try{ if(!noticeShown&&noticeNeeded()){noticeShown=true;noticeOpen();} }catch(e){}
   /* タブが変わったときだけ先頭へ戻す。同じタブ内の絞り込みでは位置を保つ。
      出欠の「送れました」のお知らせも、ここで片づける（別の画面まで持ち越さない） */
-  if(lastTab!==tab){lastTab=tab;attDone=null;try{window.scrollTo(0,0);}catch(e){}}
+  if(lastTab!==tab){lastTab=tab;attDone=null;waScrollTop();}
   try{if(sessionChild())PLOCK.start();}catch(e){}
 }
 
@@ -1982,7 +2004,7 @@ function waLegalOpen(which){
     }).join('')
     +'<button class="btn" id="lgX" style="margin-top:8px;">とじる</button></div>';
   document.body.appendChild(ov);
-  try{window.scrollTo(0,0);}catch(e){}
+  waScrollTop();
   var x=document.getElementById('lgX');
   if(x)x.onclick=function(){ov.remove();};
 }
@@ -6159,7 +6181,7 @@ function mfPrint(g,ex){
 function wireGuide(c){
   document.querySelectorAll('[data-guide]').forEach(function(b){b.onclick=function(){
     waGuideOpen=b.getAttribute('data-guide');waGuideMode='orig';render();
-    try{window.scrollTo(0,0);}catch(e){}};});
+    waScrollTop();};});
   var gb=document.getElementById('gBack');
   if(gb)gb.onclick=function(){waGuideOpen=null;render();};
   var gm=document.getElementById('gMe');
@@ -10262,7 +10284,7 @@ function waLawOpen(){
   ov.innerHTML='<div style="max-width:640px;margin:0 auto;">'+lawOperatorHTML()
     +'<button class="btn" id="lawX" style="margin-top:8px;">とじる</button></div>';
   document.body.appendChild(ov);
-  try{window.scrollTo(0,0);}catch(e){}
+  waScrollTop();
   var x=document.getElementById('lawX');
   if(x)x.onclick=function(){ov.remove();};
 }
