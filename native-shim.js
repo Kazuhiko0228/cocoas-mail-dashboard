@@ -8,6 +8,7 @@
      ・別窓で開く（window.open）
      ・Bluetooth の体温計（navigator.bluetooth。Safari にはそもそも無い）
      ・共有（navigator.share。Android の WebView には無い）
+     ・Android の「戻る」ボタン（何もしないとアプリごと閉じる）
      ・声を文字にする・読み上げ（声で記録する。webkitSpeechRecognition は名前だけで動かず、speechSynthesis は無い）
    これらを、アプリの機能（Capacitor のプラグイン）につなぎ替える。
    画面側のコードは書き換えない。ブラウザで開いたときは、ここは何もしない。
@@ -334,5 +335,58 @@
       pause:function(){},resume:function(){}};
     try{Object.defineProperty(window,'speechSynthesis',{value:SS,configurable:true,writable:true});
       Object.defineProperty(window,'SpeechSynthesisUtterance',{value:UT,configurable:true,writable:true});}catch(e){window.speechSynthesis=SS;window.SpeechSynthesisUtterance=UT;}
+  }
+
+  /* ── Android の「戻る」ボタン（2026-12-06）──
+     ★何もしないと、開いている画面（QR の読み取りなど）があってもアプリごと閉じていた。
+     次の順にする。
+       1. いちばん上に開いている画面（画面いっぱいに重なっているもの）があれば、その「閉じる」「×」「キャンセル」を押す。
+          ボタンが見つからなければ、背景を押したことにする（背景を押すと閉じる画面が多い）。
+          それでも閉じない画面（ログインの画面など）のときは、裏に下げる（閉じるのと違って書きかけは消えない）
+       2. 無ければ、ひとつ前の画面に戻る
+       3. ホームにいるときは、アプリを閉じずに裏に下げる（もう一度開くと同じ画面から） */
+  var APP=P.App;
+  if(APP&&PF==='android'){
+    var vis=function(e){
+      if(!e||!e.getBoundingClientRect)return false;
+      var r=e.getBoundingClientRect();if(r.width<2||r.height<2)return false;
+      var cs=getComputedStyle(e);return cs.visibility!=='hidden'&&cs.display!=='none'&&Number(cs.opacity)>0.05;
+    };
+    var topLayer=function(){
+      var W=window.innerWidth,H=window.innerHeight,best=null,bz=-1e9,all=document.body.getElementsByTagName('*'),i,e,cs,r,z;
+      for(i=0;i<all.length;i++){
+        e=all[i];cs=getComputedStyle(e);
+        if(cs.position!=='fixed'||cs.display==='none'||cs.visibility==='hidden'||Number(cs.opacity)<=0.05)continue;
+        r=e.getBoundingClientRect();
+        if(r.width<W*0.6||r.height<H*0.6)continue;
+        z=parseInt(cs.zIndex,10);if(isNaN(z))z=0;
+        if(z>=bz){bz=z;best=e;}
+      }
+      return best;
+    };
+    var CLOSE_RX=/^(?:×|✕|✖|x|X)$|閉じる|キャンセル|^戻る|^やめる|^Close|^Cancel|^Back/;
+    var findClose=function(L){
+      var q=L.querySelectorAll('[data-close],[aria-label*="閉じる"],[aria-label*="Close"],[title="閉じる"],.modal-close,.close,.x,button,a,[role="button"]'),i,b,t,hit=null;
+      for(i=0;i<q.length;i++){
+        b=q[i];if(!vis(b)||b.disabled)continue;
+        t=String(b.getAttribute('aria-label')||b.textContent||'').replace(/\s+/g,'');
+        if(b.matches('[data-close],[aria-label*="閉じる"],[aria-label*="Close"],[title="閉じる"],.modal-close,.close')||(t.length<=12&&CLOSE_RX.test(t))){hit=b;break;}
+      }
+      return hit;
+    };
+    var atHome=function(){var h=String(location.hash||'').replace(/^#/,'');return h===''||h==='home';};
+    APP.addListener('backButton',function(d){
+      var L=topLayer();
+      if(L){
+        var b=findClose(L);
+        if(b){b.click();return;}
+        try{L.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));}catch(e){}
+        /* 閉じなかった（ログインの画面のように、閉じるものではない）ときは、裏に下げる。書きかけは消えない */
+        setTimeout(function(){if(document.body.contains(L)&&vis(L)){try{APP.minimizeApp();}catch(e){}}},350);
+        return;
+      }
+      if(d&&d.canGoBack&&!atHome()){history.back();return;}
+      try{APP.minimizeApp();}catch(e){}
+    });
   }
 })();
