@@ -47,7 +47,7 @@ FEATURES = [
    ]),
   ('file', 'Miralink File', 'Miralink File',
    '書類の原本と赤文字の記入例を、保護者がいつでも見て印刷できます。',
-   'f-file.jpg', None, True, [
+   'f-file.jpg', 'f-wa-file.jpg', True, [
      ('原本と記入例を、セットで', '入園の書類などを、原本と赤文字の記入例の組で公開できます。「どこに何を書けばいいですか」の問い合わせが減ります。'),
      ('保護者は、いつでも見て印刷', '公開した書類は、保護者が未来WAからいつでも見て、印刷できます。'),
      ('紙の書類のデータ化から', 'いまの紙の書類をデータにするところから、ご相談いただけます。'),
@@ -68,7 +68,7 @@ FEATURES = [
    ]),
   ('photo', '写真販売', '写真販売',
    '行事の写真を未来WAで販売し、売上は園の口座に入ります。',
-   'c-photo.jpg', None, False, [
+   'f-photo.jpg', 'f-wa-photo.jpg', False, [
      ('写真は、未来WAで選んで買える', '行事の写真を公開すると、保護者がスマホで選んで購入できます。'),
      ('売上は、園の口座へ', '写真の売上は園の口座に入ります。現金の受け渡しや集計がいりません。'),
    ]),
@@ -115,7 +115,7 @@ STYLE = '''<style>
 .fnav a:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .ft{padding-block:84px;scroll-margin-top:calc(var(--hdr,64px) + 60px);overflow:hidden}
 .ft+.ft{border-top:1px solid rgba(81,40,200,.08)}
-.ftin{display:grid;grid-template-columns:1.12fr 1fr;gap:56px;align-items:center}
+.ftin{display:grid;grid-template-columns:1.3fr 1fr;gap:48px;align-items:center}
 .ft.rev .vis{order:2}
 .vis{position:relative;padding:0 0 46px 0}.vis.solo{padding-bottom:0}
 .lap{position:relative;width:92%}
