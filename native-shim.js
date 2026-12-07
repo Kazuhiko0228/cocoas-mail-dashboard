@@ -10,6 +10,8 @@
      ・共有（navigator.share。Android の WebView には無い）
      ・Android の「戻る」ボタン（何もしないとアプリごと閉じる）
      ・声を文字にする・読み上げ（声で記録する。webkitSpeechRecognition は名前だけで動かず、speechSynthesis は無い）
+     ・スマホの通知（ログインしたら端末を園のサーバに登録する・通知を押したらそのタブを開く）
+     ・リンクからアプリが開いたとき（登録の QR・招待メールのリンクを、そのままアプリで開く）
    これらを、アプリの機能（Capacitor のプラグイン）につなぎ替える。
    画面側のコードは書き換えない。ブラウザで開いたときは、ここは何もしない。
    ES5 で書く（古い端末でも読み込みで止まらないように）。
@@ -345,7 +347,97 @@
           それでも閉じない画面（ログインの画面など）のときは、裏に下げる（閉じるのと違って書きかけは消えない）
        2. 無ければ、ひとつ前の画面に戻る
        3. ホームにいるときは、アプリを閉じずに裏に下げる（もう一度開くと同じ画面から） */
+
+  /* ── スマホの通知（2026-12-07）──
+     ログインしているあいだ、この端末の印（token）を園のサーバに登録する（cocoas-api の src/push.js）。
+     ・未来WA（保護者）は WAPI、Miralink（職員）は API のログインを見る。画面のコードは書き換えない
+     ・★通知の許可を聞くのは、ログインしたあとだけ（ログインの前に聞くと、何の通知か分からず断られる）
+     ・★運営の代理で開いた Miralink（px:on）では登録しない（運営の端末に園の通知が届かないように）
+     ・ログアウトしたら（ログインの札が消えたら）、サーバから印を消す
+     ・★Firebase の設定が無い Android のアプリで登録を呼ぶと、アプリごと落ちる（2026-12-07 エミュレータで実測）。
+       アプリの MiraNative.pushReady が ready:true を返すときだけ登録する（その口が無い古いアプリでも登録しない）
+     ・サーバも鍵が無いあいだは送らない */
+  var PN=P.PushNotifications,MN=P.MiraNative;
+  if(PN&&MN&&typeof MN.pushReady==='function'){
+    var pushCtx=function(){
+      try{
+        if(typeof WAPI!=='undefined'&&WAPI&&WAPI.token)return WAPI.token()?{base:WAPI.base(),tok:WAPI.token(),path:'/push/parent/device'}:{base:WAPI.base(),tok:''};
+        if(typeof API!=='undefined'&&API&&API.token){
+          if(sessionStorage.getItem('px:on')==='1')return {base:API.base(),tok:''};
+          return API.token()?{base:API.base(),tok:API.token(),path:'/push/staff/device'}:{base:API.base(),tok:''};
+        }
+      }catch(e){}
+      return null;
+    };
+    var LS_DEV='mira_push_dev';
+    var devTok=function(){try{return localStorage.getItem(LS_DEV)||'';}catch(e){return '';}};
+    var sentFor='',asking=false,lastCtx=null;
+    var post=function(base,path,tok,body){
+      var h={'Content-Type':'application/json'};if(tok)h.Authorization='Bearer '+tok;
+      return fetch(base+path,{method:'POST',headers:h,body:JSON.stringify(body)});
+    };
+    var send=function(c){
+      var d=devTok();if(!d||!c||!c.tok||!c.base)return;
+      var key=c.path+'|'+c.tok+'|'+d;if(key===sentFor)return;
+      sentFor=key;
+      post(c.base,c.path,c.tok,{token:d,platform:PF}).then(function(r){if(!r.ok&&r.status!==403)sentFor='';},function(){sentFor='';});
+    };
+    PN.addListener('registration',function(t){
+      try{localStorage.setItem(LS_DEV,String(t&&t.value||''));}catch(e){}
+      sentFor='';send(pushCtx());
+    });
+    PN.addListener('registrationError',function(e){try{console.warn('[通知] 端末の登録に失敗しました',e&&e.error);}catch(x){}});
+    /* 通知を押したとき：未来WA は、そのタブ（おたより・れんらく）で開き直す */
+    PN.addListener('pushNotificationActionPerformed',function(a){
+      try{
+        var t=a&&a.notification&&a.notification.data&&a.notification.data.tab;
+        if(t&&/^(home|renraku|renrakucho|news|feature|me)$/.test(t)&&typeof WAPI!=='undefined'){
+          location.href=location.pathname+'?tab='+encodeURIComponent(t);
+        }
+      }catch(e){}
+    });
+    var tick=function(){
+      var c=pushCtx();if(!c)return;
+      /* ログアウトした：サーバから印を消す（札が無くても消せる口） */
+      if(lastCtx&&lastCtx.tok&&!c.tok&&devTok()&&lastCtx.base){post(lastCtx.base,'/push/device/remove','',{token:devTok()}).catch(function(){});sentFor='';}
+      lastCtx=c;
+      if(!c.tok)return;
+      if(devTok()){send(c);return;}
+      if(asking)return;
+      asking=true;
+      MN.pushReady().then(function(r){
+        if(!r||r.ready!==true)throw new Error('このアプリは通知の設定がまだです');
+        return PN.checkPermissions();
+      }).then(function(p){
+        if(p&&p.receive==='granted')return p;
+        if(p&&p.receive==='denied')return p;
+        return PN.requestPermissions();
+      }).then(function(p){
+        if(p&&p.receive==='granted')return PN.register();
+      }).catch(function(e){try{console.warn('[通知] 使えません',e&&(e.message||e));}catch(x){}});
+    };
+    setTimeout(tick,1500);
+    setInterval(tick,5000);
+  }
+
   var APP=P.App;
+  /* ── リンクからアプリが開いたとき（2026-12-07）──
+     登録の QR・招待メール・リマインドのリンク（https://mirai-wa.com/?join=… など）をアプリが受け取ったら、
+     そのページを開く（画面側が ?join= ?invite= ?tab= を読む）。同じサイトのリンクだけ。
+     立ち上げのリンクは1回だけ開く（画面が URL から印を消すので、開き直しが続かないように） */
+  if(APP){
+    var openLink=function(u){
+      try{var x=new URL(String(u||''));if(x.protocol!=='https:'||x.host!==location.host||x.href===location.href)return;location.href=x.href;}catch(e){}
+    };
+    APP.addListener('appUrlOpen',function(d){openLink(d&&d.url);});
+    if(typeof APP.getLaunchUrl==='function'){
+      APP.getLaunchUrl().then(function(d){
+        var u=d&&d.url;if(!u)return;
+        try{if(sessionStorage.getItem('mira_launch_url')===u)return;sessionStorage.setItem('mira_launch_url',u);}catch(e){}
+        openLink(u);
+      }).catch(function(){});
+    }
+  }
   if(APP&&PF==='android'){
     var vis=function(e){
       if(!e||!e.getBoundingClientRect)return false;
