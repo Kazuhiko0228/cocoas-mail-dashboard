@@ -3912,6 +3912,15 @@ function langToggleHTML(){
 function langToggleWire(){ var b=document.getElementById('langTg'); if(b)b.onclick=function(){ langSet(langNow()==='en'?'ja':'en'); }; }
 /* 英語の辞書。鍵は日本語そのもの。無いことばは日本語のまま出る。 */
 var EN_DICT={
+/* アカウントの削除（2026-12-07） */
+'アカウントの削除':'Delete account','未来WA のアカウント（ログインに使うメールアドレスとパスワード）を削除します。':'Delete your Mirai WA account (the email address and password you use to log in).',
+'アカウントを削除する':'Delete account','アカウントを削除しますか？':'Delete your account?','削除されるもの':'What will be deleted',
+'・ログインに使うメールアドレスとパスワード':'• The email address and password you use to log in','・この端末やほかの端末に届く通知の設定':'• Notification settings on this and other devices',
+'園に残るもの':'What the school keeps','・出欠の連絡、連絡帳、園とのメッセージ（園の記録として、園の定めで保存されます）':'• Attendance notices, the contact notebook and messages with the school (kept as school records under the school\'s rules)',
+'・写真のご購入や保育料のお支払いの記録（法令に基づき7年保存します）':'• Records of photo purchases and fee payments (kept for 7 years as required by law)',
+'削除すると、元に戻せません。また使うときは、園の登録用 QR コードからもう一度登録してください。':'This can\'t be undone. To use Mirai WA again, register again with your school\'s registration QR code.',
+'確認のため、パスワードを入力してください':'Enter your password to confirm','パスワードを入力してください。':'Please enter your password.',
+'削除する':'Delete','削除しています…':'Deleting…','アカウントを削除しました':'Your account has been deleted','削除できませんでした。もう一度お試しください。':'Couldn\'t delete it. Please try again.',
 'きょうの連絡帳':'Today’s contact book','📒 きょうの連絡帳':'📒 Today’s contact book','記入済み':'Done','未記入':'Not yet','まだ書いていません。登園の前に、おうちでの様子をお知らせください':'Not written yet. Please tell us how your child was at home before drop-off.','連絡帳を見る・書き直す':'View / rewrite','連絡帳を書く':'Write the contact book','園へ送りました':'Sent to the school',' に園へ送りました':' sent to the school',
 '当日の':'by ','までにご連絡ください。':' on the day.',
 '新しい特集が届くと、ここに並びます。':'New features will appear here.',
@@ -6547,6 +6556,7 @@ function meHTML(c){
   h2+=healthCardHTML();
   h2+=waTrackCardHTML();
   h2+=waSyncCardHTML();
+  h2+=waDelCardHTML();
   return h2;
 }
 function mfEntryHTML(c){
@@ -6570,6 +6580,63 @@ function mfEntryHTML(c){
   return h2;
 }
 /* いつ・どの版にご同意いただいたかを、いつでも見返せるようにする。 */
+/* ══ アカウントを削除する（2026-12-07）══════════
+   ストアの決まり：アカウントを作れるアプリは、アプリの中から削除できなければならない（Apple・Google Play）。
+   サーバの POST /parent/account/delete が、ログインの情報（メールアドレス・パスワード）と通知の端末を消す。
+   園の記録（出欠・連絡帳・メッセージ）とお支払いの記録は園の帳簿なので残る（画面にもそう書く）。
+   園とつながっているときだけ出す。消したらこの端末からもログアウトする */
+function waDelCardHTML(){
+  if(!WAPI.online())return '';
+  return '<div class="card" style="margin-top:14px;">'
+    +'<div style="font-weight:800;font-size:13.5px;">アカウントの削除</div>'
+    +'<div class="muted" style="margin-top:6px;font-size:12px;line-height:1.8;">未来WA のアカウント（ログインに使うメールアドレスとパスワード）を削除します。</div>'
+    +'<button class="btn sec" id="waDelOpen" style="margin-top:10px;width:100%;font-size:12.5px;color:#B3261E;">アカウントを削除する</button>'
+    +'</div>';
+}
+function waDelOpen(){
+  var old=document.getElementById('waDelSheet');if(old)old.remove();
+  var d=document.createElement('div');
+  d.id='waDelSheet';
+  d.style.cssText='position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;';
+  d.innerHTML='<div style="background:#fff;width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:22px 20px 26px;max-height:92vh;overflow:auto;">'
+    +'<div style="font-weight:800;font-size:16px;">アカウントを削除しますか？</div>'
+    +'<div style="font-size:13px;line-height:1.9;margin-top:10px;">'
+      +'<div style="font-weight:700;">削除されるもの</div>'
+      +'<div>・ログインに使うメールアドレスとパスワード</div>'
+      +'<div>・この端末やほかの端末に届く通知の設定</div>'
+      +'<div style="font-weight:700;margin-top:8px;">園に残るもの</div>'
+      +'<div>・出欠の連絡、連絡帳、園とのメッセージ（園の記録として、園の定めで保存されます）</div>'
+      +'<div>・写真のご購入や保育料のお支払いの記録（法令に基づき7年保存します）</div>'
+      +'<div class="muted" style="margin-top:8px;font-size:12px;">削除すると、元に戻せません。また使うときは、園の登録用 QR コードからもう一度登録してください。</div>'
+    +'</div>'
+    +'<div class="err" id="waDelErr" style="margin-top:10px;"></div>'
+    +'<div class="field" style="margin-top:10px;"><label>確認のため、パスワードを入力してください</label>'
+    +'<input id="waDelPw" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false"></div>'
+    +'<button class="btn" id="waDelGo" style="background:#B3261E;margin-top:6px;">削除する</button>'
+    +'<div style="text-align:center;margin-top:12px;"><button class="link" id="waDelNo">やめる</button></div>'
+    +'</div>';
+  document.body.appendChild(d);
+  try{if(typeof langApply==='function')langApply(d);}catch(e){}
+  var $=function(id){return document.getElementById(id);};
+  var close=function(){d.remove();};
+  $('waDelNo').onclick=close;
+  d.onclick=function(ev){if(ev.target===d)close();};
+  $('waDelGo').onclick=function(){
+    var pw=$('waDelPw').value,e=$('waDelErr'),b=$('waDelGo');
+    e.style.display='none';
+    if(!pw){e.textContent=langMsg('パスワードを入力してください。');e.style.display='block';return;}
+    b.disabled=true;b.textContent=langMsg('削除しています…');
+    WAPI.call('POST','/parent/account/delete',{password:pw}).then(function(){
+      close();
+      logout(true);
+      toast('アカウントを削除しました');
+    }).catch(function(x){
+      b.disabled=false;b.textContent=langMsg('削除する');
+      if(x.status===401){close();logout(true);toast(x.message);return;}
+      e.textContent=langMsg(x.message||'削除できませんでした。もう一度お試しください。');e.style.display='block';
+    });
+  };
+}
 function consentCardHTML(){
   var r=consentGet();
   return '<div class="card" style="margin-top:14px;">'
@@ -6603,6 +6670,8 @@ function consentCardHTML(){
     +'特定商取引法に基づく表示</button></div>';
 }
 function wireMe(c){
+  var wd=document.getElementById('waDelOpen');
+  if(wd)wd.onclick=waDelOpen;
   var g=document.getElementById('goLink');
   if(g)g.onclick=function(){tab='school';render();};
   document.querySelectorAll('[data-goto]').forEach(function(b){b.onclick=function(){
