@@ -33,10 +33,10 @@ def page(fname, title, eyebrow, ver, lead, sections, mock):
 </head>
 <body>
 %(mock)s<header><div class="hbar">
-  <a href="hp.html" style="display:flex;align-items:center;gap:12px">
+  <a href="https://miralink.mirai-wa.com/hp.html" style="display:flex;align-items:center;gap:12px">
     <img src="img/logo_miralink.png" alt="Miralink"><span class="sep"></span>
     <img src="img/logo_miraiwa.png" alt="未来WA"></a>
-  <a class="back" href="hp.html">← サービス紹介にもどる</a>
+  <a class="back" href="https://miralink.mirai-wa.com/hp.html">← サービス紹介にもどる</a>
 </div></header>
 <div class="top"><div class="wrap">
   <div class="eyebrow">%(eyebrow)s</div>
@@ -56,7 +56,7 @@ def page(fname, title, eyebrow, ver, lead, sections, mock):
   </div>
 </div></div>
 <footer><div class="wrap">
-  <a href="hp.html">サービス紹介</a>　／　<a href="miralink-privacy.html">Miralink プライバシーポリシー</a>　／　<a href="privacy.html">未来WA プライバシーポリシー</a>　／　<a href="delete-account.html">アカウントの削除</a><br>
+  <a href="https://miralink.mirai-wa.com/hp.html">サービス紹介</a>　／　<a href="https://miralink.mirai-wa.com/miralink-privacy.html">Miralink プライバシーポリシー</a>　／　<a href="https://mirai-wa.com/privacy.html">未来WA プライバシーポリシー</a>　／　<a href="delete-account.html">アカウントの削除</a><br>
   © 2026 合同会社Vista
 </div></footer>
 </body>
@@ -70,7 +70,7 @@ MOCK = '<div class="mockbar">これは公開前の版です。【要確定】の
 CONTACT = 'vista.remi2026@gmail.com'
 
 page('miralink-privacy.html', 'Miralink プライバシーポリシー', 'Privacy Policy', '2026-12-07',
-  'このプライバシーポリシー（以下「本ポリシー」といいます。）は、合同会社Vista（以下「当社」といいます。）が提供する、保育園・こども園などの園務のためのシステム「Miralink」（ブラウザで使うものと、iPhone・iPad・Android のアプリ。以下「本サービス」といいます。）における個人情報の取扱いについて定めるものです。本サービスは、園と当社との契約にもとづき、園の職員の方がお使いになります。保護者の方がお使いになる「未来WA」については、<a href="privacy.html">未来WA プライバシーポリシー</a>をご覧ください。',
+  'このプライバシーポリシー（以下「本ポリシー」といいます。）は、合同会社Vista（以下「当社」といいます。）が提供する、保育園・こども園などの園務のためのシステム「Miralink」（ブラウザで使うものと、iPhone・iPad・Android のアプリ。以下「本サービス」といいます。）における個人情報の取扱いについて定めるものです。本サービスは、園と当社との契約にもとづき、園の職員の方がお使いになります。保護者の方がお使いになる「未来WA」については、<a href="https://mirai-wa.com/privacy.html">未来WA プライバシーポリシー</a>をご覧ください。',
   [
   ('1. 事業者', ['名称：合同会社Vista', '代表者：代表社員　白神 玲美', '個人情報に関するお問い合わせ窓口：' + CONTACT, '個人情報保護管理者：［要確定］']),
   ('2. 本ポリシーの対象', [
