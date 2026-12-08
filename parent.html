@@ -505,6 +505,33 @@
   .sns-btn.yt:hover{border-color:#FF0000;}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:11px;}
   .sent-ok{background:var(--g-s,#EAF6E2);color:#2C5A12;border-radius:13px;padding:12px 14px;margin-top:12px;font-size:13.5px;line-height:1.6;}
+  /* マイページ：プロフィール／機能設定の切り替え・写真（2026-12-08 訂正依頼書④⑥） */
+  .me-seg{margin:0 0 12px;}
+  .me-seg button{flex:1;}
+  .me-prof{display:flex;gap:14px;align-items:flex-start;}
+  .me-ph{display:flex;flex-direction:column;align-items:center;gap:6px;flex:none;width:86px;}
+  .me-phbtn{font-size:11.5px;font-weight:700;color:var(--wa-pri,#5128C8);background:var(--wa-pri-soft,#ECE8F7);border-radius:999px;padding:4px 10px;cursor:pointer;white-space:nowrap;}
+  .me-phdel{font-size:11px;}
+  /* 「プライバシー／ポリシー」はことばの切れ目でだけ折る（訂正依頼書⑤） */
+  .lg-btn{flex-wrap:wrap;column-gap:0;row-gap:0;line-height:1.35;padding-left:8px;padding-right:8px;}
+  .nw{white-space:nowrap;}
+  /* 連絡帳：送ったあとの案内と、連絡帳の履歴（2026-12-08 訂正依頼書②） */
+  .rn-sentbox{background:#F6F4FB;border:1px solid var(--line);border-radius:13px;padding:12px 14px;margin-top:12px;}
+  .rn-sub{font-weight:800;font-size:12.5px;color:var(--tx3);margin:16px 0 6px;}
+  .rnh{border-top:1px solid var(--line);}
+  .rnh summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:11px 2px;}
+  .rnh summary::-webkit-details-marker{display:none;}
+  .rnh summary::after{content:'›';margin-left:auto;color:var(--tx3);font-size:18px;transition:transform .15s;}
+  .rnh[open] summary::after{transform:rotate(90deg);}
+  .rnh-d{font-weight:800;font-size:13.5px;font-variant-numeric:tabular-nums;}
+  .rnh-today{font-size:11px;font-weight:700;color:#D2421B;}
+  .rnh-tags{display:flex;gap:6px;flex-wrap:wrap;}
+  .rnh-tag{font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 9px;}
+  .rnh-h{background:#FDECEF;color:#A3324B;}
+  .rnh-p{background:#E7F0FB;color:#2B5A8E;}
+  .rnh-body{padding:0 0 12px;}
+  .rnh-park{background:#FFF8EC;border:1px solid #F3DCB6;border-radius:10px;padding:10px 12px;margin:6px 0;font-size:13px;line-height:1.9;}
+  .rnh-line{display:flex;gap:8px;font-size:13px;line-height:1.8;border-top:1px solid var(--line);padding:6px 0;}
   .hist-in{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);}
   .hist-t{font-size:13.5px;font-weight:700;margin-bottom:10px;}
   .msgacts{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap;}
@@ -1247,6 +1274,27 @@ function childFullNameHon(c){
     var sx=String(p.sex||'');s=sx.indexOf('男')>-1?'くん':(sx.indexOf('女')>-1?'ちゃん':'');}
   return childFullName(c)+s;
 }
+/* ── 画面に出すお子さまのフルネーム（2026-12-08 訂正依頼書④⑨）──
+   日本語：園が Miralink に登録したフルネーム（連絡先の childFull → 生徒台帳の姓・名 → 保護者の姓＋お子様名）。
+   英語：生徒台帳の英語表記（romaji）。入っていないときは日本語のフルネームをそのまま出す（安田さんのご判断 D）。
+   名前は辞書で訳さないので、出すところでは data-nolang を付ける */
+function waKidRomaji(c){
+  if(!c)return '';
+  var p={};try{p=stGet('studentProfiles',{})[c.id]||{};}catch(e){p={};}
+  return String(p.romaji||'').trim();
+}
+function waKidFull(c){
+  if(!c)return '';
+  if(langNow()==='en'){var r=waKidRomaji(c);if(r)return r;}
+  return String(c.childFull||'').trim()||childFullName(c);
+}
+/* 生年月日は「2021/7/20」（曜日なし・日本語と英語で同じ。2026-12-08 訂正依頼書③） */
+function fmtDob(s){var m=String(s||'').match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);return m?(m[1]+'/'+(+m[2])+'/'+(+m[3])):(s||'');}
+/* 園の名前。英語のときは、園が Miralink の設定に入れた「園名（英語）」があればそちら（2026-12-08 訂正依頼書⑩） */
+function waSchoolNameL(){
+  if(langNow()==='en'){try{var en=String((stGet('settings',{})||{}).schoolEn||'').trim();if(en)return en;}catch(e){}}
+  return waSchoolName();
+}
 /* ms は省略できる。長い案内（お支払いの確認中など）は2.2秒では読み終わらないので、呼ぶ側が長くする。 */
 /* ★下から出る短いお知らせだけ、英語にしても日本語のまま出ていた。
    画面の中の文字は langApply が差し替えるが、ここは textContent で直に入れるので届かない。
@@ -1679,7 +1727,7 @@ function render(){
 /* ══ 利用規約・プライバシーポリシー ══════════════════
    版を上げると、もう一度ご同意をいただく形になる。
    【　】は未確定。事業者名・所在地などが決まったら差し替える。 */
-var WA_TERMS_VER='2026-12-07.2';
+var WA_TERMS_VER='2026-12-08.1';
 /* 画面に出すときの版の書き方。★保存している版（WA_TERMS_VER・同意の記録の ver）は変えない。
    変えると全家庭の同意が「版が上がった」扱いになり、同意画面がもう一度出る。
    以前は「版 2026-08-15.ai」と内部の印（.ai）まで見えていた（2026-10-09 安田さん「気になる」） */
@@ -1739,7 +1787,7 @@ terms:{t:'未来WA 利用規約',d:'この利用規約（以下「本規約」�
 ]},
 privacy:{t:'未来WA プライバシーポリシー',d:'このプライバシーポリシー（以下「本ポリシー」といいます。）は、合同会社Vista（以下「当社」といいます。）が提供する「未来WA」（以下「本サービス」といいます。）における個人情報の取扱いについて定めるものです。本ポリシーは、未来WA 利用規約の一部を構成します。',s:[
 {h:'1. 事業者',b:['名称：合同会社Vista','代表者：代表社員　白神 玲美','個人情報に関するお問い合わせ窓口：vista.remi2026@gmail.com','個人情報保護管理者：代表社員　白神 玲美','アプリストアでの提供元：株式会社BIM JAPAN（未来WA アプリの開発と配布を担当しています。本サービスにおける個人情報の取扱いの責任は、当社が負います）']},
-{h:'2. 取得する情報（ご入力いただくもの）',b:['利用者の方について：お名前、メールアドレス、電話番号、パスワード（暗号化して保存します）。','児童について：お名前、生年月日、所属する園・クラス、ご住所。','園連携情報：所属園、クラス、出欠、連絡、成長記録、身体測定、健康情報、書類その他、園との連携により取り扱われる情報（規約第2条6号）。','健康に関する情報：アレルギー、既往症、服薬、けが・体調の記録。これらは法律上の「要配慮個人情報」にあたります（第4項をご覧ください）。','画像：児童の写真、園が配信・販売する写真。','お支払いに関する情報：写真のご注文、保育料のご請求とお支払いの状況、お支払方法に関する情報。カード番号は決済事業者が保持し、当社は保存しません。','投稿情報：園とのメッセージ、連絡帳、出欠の連絡、アンケートへの回答（規約第2条7号）。','お問い合わせ：SI（スーパーインテリジェンス）サポートおよび有人サポートへのご質問の内容。']},
+{h:'2. 取得する情報（ご入力いただくもの）',b:['利用者の方について：お名前、メールアドレス、電話番号、パスワード（暗号化して保存します）。','児童について：お名前、生年月日、所属する園・クラス、ご住所。','児童のプロフィール写真：利用者がマイページで登録した場合に限ります。未来WAの画面で児童のアイコンとして表示するためだけに使い、園の記録には使いません。利用者はいつでも外すことができます。','園連携情報：所属園、クラス、出欠、連絡、成長記録、身体測定、健康情報、書類その他、園との連携により取り扱われる情報（規約第2条6号）。','健康に関する情報：アレルギー、既往症、服薬、けが・体調の記録。これらは法律上の「要配慮個人情報」にあたります（第4項をご覧ください）。','画像：児童の写真、園が配信・販売する写真。','お支払いに関する情報：写真のご注文、保育料のご請求とお支払いの状況、お支払方法に関する情報。カード番号は決済事業者が保持し、当社は保存しません。','投稿情報：園とのメッセージ、連絡帳、出欠の連絡、アンケートへの回答（規約第2条7号）。','お問い合わせ：SI（スーパーインテリジェンス）サポートおよび有人サポートへのご質問の内容。']},
 {h:'3. 取得する情報（ご利用にともなって自動で記録するもの）',b:['匿名の家庭ID：ご家庭を数えるための記号です（例 h1konqtd）。お名前からは作らず、このIDからご家庭をたどることはできません。','行動の種類：お知らせ閲覧、特集の閲覧、画面の表示、同意などの操作。','対象：ご覧いただいたお知らせ・特集の番号と、その発信者（園／未来WA）。','端末：スマートフォン／タブレット／パソコンの別と、基本ソフトの種類。','セッションID：一度のご利用をひとまとまりとして数えるための記号です。ブラウザを閉じると消えます。','上記の操作が行われた日時。','通知の宛先の記号：アプリ（iPhone・iPad・Android）で通知を許可したときだけ、通知を届けるための端末の記号を記録します。通知は、Android では Google（Firebase Cloud Messaging）、iPhone・iPad では Apple の通知の仕組みを通して届けます。通知の文には、お子さまのお名前やメッセージの中身は入れません。ログアウトすると記号を消します。','IPアドレス、位置情報、広告識別子は取得していません。']},
 {h:'4. 要配慮個人情報（健康に関する情報）',b:['当社は、児童の病歴、アレルギー、障害、健康状態その他、法令上「要配慮個人情報」にあたる情報を取り扱うことがあります。','これらを取得し、また園その他の第三者へ提供する場合、当社または園は、入力または連携の前に、利用目的、情報の項目、提供先および利用方法を画面に表示し、ご本人または必要な権限を有する保護者の方から同意をいただきます（規約第7条6項）。','利用規約への包括的な同意のみをもって、これらの情報の取得に同意いただいたものとはしません（規約第23条3項）。','これらの情報は、児童の安全および健康の管理に必要な範囲でのみ取り扱います。','同意はいつでも撤回できます。ただし、撤回により園の業務に必要な情報が不足し、本サービスの一部をご利用いただけなくなる場合があります。']},
 {h:'5. 児童の情報と、登録する権限',b:['児童本人のアカウントは作成しません（規約第2条3号）。','児童に関する情報は、親権者、未成年後見人その他、登録および提供に必要な権限を有する方にご提供いただきます（規約第5条）。','当社は、児童の安全、権利の保護または不正利用の防止のため合理的に必要な場合、本人確認資料、権限を確認できる資料または園による確認を求めることがあります。','児童の顔が判別できる画像は、必要な権限を有する保護者の方の個別の同意がない限り、本サービスの提供以外の目的（広報・宣伝など）には使用しません（規約第13条2項）。']},
@@ -1762,7 +1810,7 @@ privacy:{t:'未来WA プライバシーポリシー',d:'このプライバシー
 '指導計画などの下書きを作る機能では、園が入力した条件と、SIが作った下書きを記録します。あとから「どの計画がどういう条件で作られたか」を園が確かめられるようにするためです。']},
 {h:'13. Cookie・端末識別子・外部送信',b:['現在、広告または分析のための外部への送信は行っていません。','セッションIDは、お使いのブラウザの中にのみ保存され、ブラウザを閉じると消えます。','将来、外部のサービスを利用する場合は、送信先、送信する情報および利用目的をあらかじめお知らせします。']},
 {h:'14. 安全管理措置',b:['組織的：責任者の設置、取扱い記録の保存、事故時の報告体制の整備。','人的：従業者への教育、秘密保持義務。','物理的：端末の管理、持ち出しの制限。','技術的：通信の暗号化、パスワードの暗号化保存（PBKDF2-SHA256・15万回）、役割に応じた表示および通信の制限、保護者の入口と園の入口の分離。','外的環境：サーバの所在国（米国）の制度を踏まえた措置。第10項をご覧ください。']},
-{h:'15. 保存期間と削除',b:['アカウントおよび児童の基本情報：退会または園連携の解除から12か月。','園連携情報：園との契約および園の定めによります。','写真のご購入・お支払いの記録：法令に基づき7年。','ご利用状況の記録：13か月。','SIサポートの記録：12か月。','投稿情報：退会の後も、法令上の保存、紛争対応、セキュリティ、バックアップの循環消去、園の記録の維持その他合理的に必要な範囲で、一定期間保持される場合があります（規約第13条3項）。','期間の経過後は、復元できない方法で削除し、または匿名化します。']},
+{h:'15. 保存期間と削除',b:['アカウントおよび児童の基本情報：退会または園連携の解除から12か月。','児童のプロフィール写真：利用者が外したとき、または退会もしくは園連携の解除のときまで。','園連携情報：園との契約および園の定めによります。','写真のご購入・お支払いの記録：法令に基づき7年。','ご利用状況の記録：13か月。','SIサポートの記録：12か月。','投稿情報：退会の後も、法令上の保存、紛争対応、セキュリティ、バックアップの循環消去、園の記録の維持その他合理的に必要な範囲で、一定期間保持される場合があります（規約第13条3項）。','期間の経過後は、復元できない方法で削除し、または匿名化します。']},
 {h:'16. 開示・訂正・利用停止のご請求',b:['保有個人データについて、開示、訂正、追加、削除、利用の停止、消去、第三者提供の停止および第三者提供記録の開示をご請求いただけます。','窓口：vista.remi2026@gmail.com','本人確認書類（親権者の方であることが分かるもの）をご提示ください。','手数料：無料　回答までの期間：14営業日以内。','園が管理する情報については、園へご請求ください。']},
 {h:'17. 漏えい等が起きたとき',b:['個人データの漏えい、滅失、毀損その他の事態が生じた場合、法令に従い、個人情報保護委員会への報告およびご本人へのご連絡を行います。']},
 {h:'18. 本ポリシーの改定',b:['本ポリシーを変更する場合は、本サービス上に掲示します。','重要な変更については、あらためて同意をいただくことがあります。']},
@@ -2190,6 +2238,9 @@ var waHealthView=false;
 /* ── 顔写真と ○歳児（スプレッドシート 修正依頼46行）───── */
 function waPhotoOf(c){
   if(!c)return '';
+  /* 保護者が未来WAで登録した写真があれば、そちらを先に（未来WA のアイコンだけ。園の顔写真は置きかえない・2026-12-08 訂正依頼書④） */
+  var mine=stGet('wa_kid_photo',{})||{};
+  if(typeof mine[c.id]==='string'&&/^data:image\//.test(mine[c.id]))return mine[c.id];
   var st=stGet('contactPhotos',{})||{};
   return st[c.id]||'';
 }
@@ -5331,6 +5382,50 @@ var EN_DICT={
 'まだ園に届いていない登園・降園があります。ログアウトすると、この端末から消えます。よろしいですか？':'Some drop-off/pick-up records haven’t reached the school yet. Logging out will remove them from this device. Continue?',
 '園に着いたら、いちばん上の「🚸 きょうの登園・降園」で「登園」を、お迎えのときに「降園」を押します。':'When you arrive, tap “Drop-off” in “🚸 Today’s drop-off & pick-up” at the top; tap “Pick-up” when you collect your child.',
 '📅 園のカレンダー':'📅 School calendar','更新':'New','今日':'Today','これからの予定':'Coming up','持ち物':'Bring','📱 iPhone などのカレンダーに追加':'📱 Add to phone calendar','Google カレンダーに追加':'Add to Google Calendar','📅 園のカレンダーを更新しました':'📅 The school calendar was updated','「スクール」の「園のカレンダー」でご確認ください。予定を押すと、スマホのカレンダーに追加できます。':'See "School calendar" on the School tab. Tap an event to add it to your phone calendar.','気になる所を押すと、番号の印が付きます（10か所まで）':'Tap a spot to add a numbered mark (up to 10)','カードで自動のお支払い':'Automatic card payment','カードを変える':'Change card','カードで自動のお支払いにできます':'You can pay automatically by card','カードを1回登録すると、毎月の保育料が支払期日に自動で引き落とされます。振込の手間がなくなります。カード番号は決済会社（Stripe）のページで入れていただき、園には届きません。':'Register a card once and the monthly tuition is charged automatically on the due date — no more bank transfers. You enter the card number on the payment company (Stripe) page; the school never sees it.','カードを登録する':'Register card','いま払い直す':'Pay now','を登録カードから引き落とします':'will be charged to your card','月分':' month','カードでお支払い済み':'Paid by card','カードで引き落としできませんでした':'Card charge failed','登録カードから引き落とします':'Will be charged to your card','カードを登録しました':'Card registered','カードの登録をやめました':'Card registration cancelled','お支払いをやめました':'Payment cancelled','カードでのお支払いをやめました':'Card payments turned off','お支払いが済みました':'Payment complete','お支払いを確かめています。少しあとでもう一度ご覧ください':'Checking your payment. Please look again shortly.','有効期限':'Expires','園からの案内に書いてあります':'Shown on the guide from your school','園コードを入れてください（園からの案内に書いてあります）。':'Please enter the school code (shown on the guide from your school).','園コード・メールアドレス・パスワードのどれかが違います。':'The school code, email, or password is incorrect.','いくつでも選べます':'Choose all that apply','押しまちがえたときは、10分のあいだなら「取り消す」で戻せます。':'If you tapped by mistake, use “Undo” within 10 minutes.',
+/* 2026-12-08 訂正依頼書（連絡帳の選択式・送信の確かめ・履歴、マイページの機能設定・写真、英語表示） */
+'選んでください':'Please choose',
+'母親':'Mother',
+'父親':'Father',
+'祖母':'Grandmother',
+'祖父':'Grandfather',
+'どなたか書いてください（例：叔母）':'Who? (e.g. Aunt)',
+'この日の連絡帳は送信済みです':'This day’s contact book has been sent',
+'に送信':'sent',
+'送ったあとは、書き直しや送り直しはできません。追記や訂正があるときは、チャットで園へお知らせください。':'Once sent, it can’t be edited or sent again. To add or correct something, please message the school in Chat.',
+'チャットで園へ連絡する':'Message the school in Chat',
+'お送りした内容':'What you sent',
+'連絡帳を送信しました':'Contact book sent',
+'この内容で連絡帳を送信しますか？':'Send the contact book with this content?',
+'送信したあとは、書き直しや送り直しはできません。':'After sending, you can’t edit or send it again.',
+'戻る':'Back',
+'🗂 連絡帳の履歴':'🗂 Contact book history',
+'まだ履歴はありません。送った連絡帳と、園から届いた連絡帳がここにたまります。':'No history yet. Contact book notes you send and receive from the school will appear here.',
+'おうちから送った分と、園から届いた分（きょうの様子）を、日付ごとに見られます。押すと開きます。':'See what you sent and what the school sent (Today’s notes) by date. Tap to open.',
+'おうちから':'From home',
+'前の日の分は、下の「連絡帳の履歴」で見られます。':'Earlier days are in “Contact book history” below.',
+'プロフィール':'Profile',
+'機能設定':'Settings',
+'⚙️ 機能設定をひらく':'⚙️ Open settings',
+'写真を登録':'Add photo',
+'写真を外す':'Remove photo',
+'登録した写真は、未来WA のお子さまのアイコンにだけ使います。':'The photo you add is used only as your child’s icon in Mirai WA. ','園の記録の写真は変わりません。':'It does not change the school’s records.',
+'写真を登録しました':'Photo added',
+'写真を外しました':'Photo removed',
+'登録した写真を外しますか？':'Remove the photo you added?',
+'画像のファイルを選んでください':'Please choose an image file',
+'この画像は読み込めませんでした':'This image could not be loaded',
+'利用規約・健康に関する情報の同意、お知らせの受け取り、ご利用状況の記録、サーバとの同期を確かめたり変えたりできます。':'Check or change your consent to the Terms and health information, notifications, usage records and server sync.',
+'園のサーバと、この端末の内容をそろえます。':'Keeps this device in sync with the school’s server.',
+'状態':'Status',
+'プライバシー':'Privacy ',
+'ポリシー':'Policy',
+'電話':'Phone',
+'所在地':'Address',
+'メール':'Email',
+'「園へ送る」を押すと確かめの画面が出ます。「送信する」で送られます。送ったあとは直せないので、追記や訂正はチャットで園へお知らせください。':'Tap “Send to school” to see a confirmation, then tap “Send”. It can’t be edited after sending, so please use Chat for additions or corrections.',
+'園からのお返事は「きょうの様子」に届きます。いちばん下の「連絡帳の履歴」で、送った分と届いた分を日付ごとに読み返せます。':'Replies from the school arrive in “Today’s notes”. In “Contact book history” at the bottom you can reread what was sent and received by date.',
+'お子さまの写真の横の「写真を登録」から、アイコンの写真を選べます。未来WA のアイコンにだけ使います。':'Use “Add photo” next to your child’s picture to choose an icon photo. It is used only as the icon in Mirai WA.',
+'いちばん上の「機能設定」で、利用規約・健康に関する情報の同意、お知らせの受け取り、ご利用状況の記録、サーバとの同期、アカウントの削除を確かめられます。':'In “Settings” at the top you can check your consent to the Terms and health information, notifications, usage records, server sync and account deletion.'
 };
 
 
@@ -5551,6 +5646,8 @@ function rnDraft(c){
 function renrakuHTML(c){
   var t=todayISO(),y=addDaysISO(-1);
   if(renrakuDay!==t&&renrakuDay!==y)renrakuDay=t;
+  var sent=renrakuOf(c,renrakuDay);
+  if(sent)return renrakuSentHTML(c,sent);
   var e=rnDraft(c);
   var tm=function(k,i,f,v){return '<input type="time" data-rnl="'+k+'|'+i+'|'+f+'" value="'+esc(v||'')+'" style="width:112px;">';};
   var sel=function(k,i,f,v,o){return '<select data-rnl="'+k+'|'+i+'|'+f+'" style="width:auto;">'+o.map(function(x){return '<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>';}).join('')+'</select>';};
@@ -5572,9 +5669,10 @@ function renrakuHTML(c){
         bath:'<div class="grid2"><div class="field"><label>入浴</label><input id="rn_bath" type="time" value="'+esc(e.bath||'')+'"></div><div></div></div>',
         stools:'<div class="field"><label>排便</label>'+rows('stools',function(x,i){return tm('stools',i,'t',x.t)+sel('stools',i,'kind',x.kind||'ふつう',RN_STOOLK);},'排便')+'</div>',
         meals:'<div class="field"><label>食事・薬・その他</label>'+rows('meals',function(x,i){return tm('meals',i,'t',x.t)+sel('meals',i,'kind',x.kind||'食事',RN_MEALK)+'<input data-rnl="meals|'+i+'|what" value="'+esc(x.what||'')+'" placeholder="例：おかゆ・なっとう" style="flex:1;min-width:140px;">';},'食事・薬')+'</div>',
-        pickup:'<div class="grid2"><div class="field"><label>お迎えの人</label><input id="rn_pb" value="'+esc(e.pickupBy||'')+'" maxlength="30" placeholder="例：母"></div>'
+        /* ★お迎えの人・記入者は選ぶ形（母親／父親／祖母／祖父／その他）。その他のときだけ書く欄を出す（2026-12-08 訂正依頼書①） */
+        pickup:'<div class="grid2"><div class="field"><label>お迎えの人</label>'+rnWhoHTML('rn_pb',e.pickupBy)+'</div>'
       +'<div class="field"><label>お迎えの時刻</label><input id="rn_pa" type="time" value="'+esc(e.pickupAt||'')+'"></div></div>',
-        writer:'<div class="field"><label>記入者</label><input id="rn_wr" value="'+esc(e.writer||'')+'" maxlength="30" placeholder="例：母"></div>',
+        writer:'<div class="field"><label>記入者</label>'+rnWhoHTML('rn_wr',e.writer)+'</div>',
         /* ★図に印を付けて書ける（2026-10-04）。文の欄も「そのほか」として残す */
         body:'<div class="field"><label>からだの気になるところ</label>'+rnMarkEditorHTML(e.marks,'h')
           +'<input id="rn_body" value="'+esc(e.body||'')+'" maxlength="200" placeholder="そのほか（例：朝から少しかゆがっています）" style="margin-top:8px;"></div>',
@@ -5584,19 +5682,121 @@ function renrakuHTML(c){
          欄が2つある項目（体温と時刻・お迎えの人と時刻）は、上に見出しとして出す */
       return rnBaseDress(it,html0);
     }).join('')
-    +'<button class="btn" id="rn_send">'+(renrakuOf(c,renrakuDay)?'書き直して送る':'園へ送る')+'</button>'
-    +'<div id="rn_done" class="sent-ok'+(renrakuDone?'':' hide')+'">送りました。先生が読みます。</div>'
+    +'<button class="btn" id="rn_send">園へ送る</button>'
     +'</div>';
+}
+/* ── お迎えの人・記入者を選ぶ欄（2026-12-08 訂正依頼書①）──
+   保存する値は、選んだことば（母親など）か、その他のときに書いた名前。その他で何も書かなければ「その他」。
+   前に書く形だったころの「母」「父」は、母親・父親として選んだ形で出す。それ以外は「その他」＋その名前 */
+var RN_WHO=['母親','父親','祖母','祖父','その他'];
+function rnWhoSplit(v){
+  v=String(v||'').trim();
+  var old={'母':'母親','父':'父親','ママ':'母親','パパ':'父親'};
+  if(old[v])v=old[v];
+  if(!v)return {sel:'',txt:''};
+  if(RN_WHO.indexOf(v)>-1)return {sel:v,txt:''};
+  return {sel:'その他',txt:v};
+}
+function rnWhoHTML(id,v){
+  var w=rnWhoSplit(v);
+  return '<select id="'+id+'S" data-rnwho="'+id+'"><option value="">選んでください</option>'
+    +RN_WHO.map(function(x){return '<option value="'+x+'"'+(w.sel===x?' selected':'')+'>'+x+'</option>';}).join('')+'</select>'
+    +'<input id="'+id+'" value="'+esc(w.txt)+'" maxlength="30" placeholder="どなたか書いてください（例：叔母）" data-nolang="1" style="margin-top:6px;'+(w.sel==='その他'?'':'display:none;')+'">';
+}
+function rnWhoVal(id){
+  var s=document.getElementById(id+'S'),t=document.getElementById(id);
+  if(!s)return null;
+  if(s.value!=='その他')return s.value;
+  var x=String((t&&t.value)||'').trim();
+  return x||'その他';
+}
+function rnHM(iso){var d=new Date(iso||'');if(isNaN(d.getTime()))return '';return d.getHours()+':'+pad(d.getMinutes());}
+/* ★送った日の連絡帳は、保護者があとから直せない（2026-12-08 訂正依頼書②。サーバも前の分を残す）。
+   送ったあとは入力欄を出さず、送った内容と「チャットで園へ」の案内だけにする */
+function renrakuSentHTML(c,sent){
+  var t=todayISO(),y=addDaysISO(-1);
+  return '<div class="card"><h2 class="sec sec-g">📒 連絡帳（おうちでの様子）</h2>'
+    +'<div class="field"><label>日付</label><div class="seg" id="rn_day">'
+      +[[t,'きょう'],[y,'きのう']].map(function(d){return '<button type="button" data-d="'+d[0]+'" class="'+(renrakuDay===d[0]?'on':'')+'">'+d[1]+'（'+esc(d[0].slice(5).replace('-','/'))+'）</button>';}).join('')+'</div></div>'
+    +(renrakuDone?'<div id="rn_done" class="sent-ok">連絡帳を送信しました</div>':'')
+    +'<div class="rn-sentbox"><div style="font-weight:800;">この日の連絡帳は送信済みです'
+      +(rnHM(sent.at)?'<span class="muted" style="font-weight:600;font-size:12px;">（<span data-nolang="1">'+esc(rnHM(sent.at))+'</span> <span>に送信</span>）</span>':'')+'</div>'
+      +'<div class="muted" style="font-size:12.5px;line-height:1.8;margin-top:4px;">送ったあとは、書き直しや送り直しはできません。追記や訂正があるときは、チャットで園へお知らせください。</div>'
+      +'<button type="button" class="btn sec" id="rn_chat" style="margin-top:10px;">チャットで園へ連絡する</button></div>'
+    +'<div class="rn-sub">お送りした内容</div>'
+    +renrakuSheetHTML(sent,null,{})
+    +'</div>';
+}
+/* ── 連絡帳の履歴（2026-12-08 訂正依頼書②）──
+   おうちから送った分（wa_renraku）と、園から届いた分（rec_きょうの様子）を、日付ごとに読み返せるようにする。
+   新しい日が上。押すと、その日の紙の連絡帳の形（家庭から・園から）が開く */
+function rnHistoryHTML(c){
+  var t=todayISO();
+  var mine=renrakuAll().filter(function(x){return String(x.childId)===String(c.id);});
+  var a=stGet('rec_きょうの様子',{})||{};
+  var days={};
+  mine.forEach(function(x){if(x.date&&x.date<=t)days[x.date]=1;});
+  Object.keys(a).forEach(function(d){if(d<=t&&(((a[d]||{}).rows||{})[c.id]||[]).length)days[d]=1;});
+  var list=Object.keys(days).sort().reverse().slice(0,60);
+  var en=(typeof langNow==='function'&&langNow()==='en');
+  var h='<div class="card" id="rnHist"><h2 class="sec sec-b">🗂 連絡帳の履歴</h2>';
+  if(!list.length)return h+'<div class="muted" style="font-size:12.5px;">まだ履歴はありません。送った連絡帳と、園から届いた連絡帳がここにたまります。</div></div>';
+  h+='<div class="muted" style="font-size:12px;margin-bottom:8px;">おうちから送った分と、園から届いた分（きょうの様子）を、日付ごとに見られます。押すと開きます。</div>';
+  return h+list.map(function(d){
+    var hm=mine.filter(function(x){return x.date===d;})[0]||null;
+    var pl=(((a[d]||{}).rows||{})[c.id]||[]);
+    var sum=pl.filter(function(e){return e&&e.kind==='まとめ';});
+    var sh=sum.filter(function(e){return e.sheet;}).slice(-1)[0]||null;
+    var others=pl.filter(function(e){return e&&e.kind!=='まとめ';});
+    var body='';
+    if(hm||sh)body+=renrakuSheetHTML(hm||{},sh?sh.sheet:null,{parkText:sh?((en&&sh.en)?sh.en:(sh.text||'')):''});
+    sum.filter(function(e){return !e.sheet;}).forEach(function(e){
+      body+='<div class="rnh-park" data-nolang="1">📝 '+esc((en&&e.en)?e.en:(e.text||''))+'</div>';});
+    if(others.length)body+='<div class="rnh-lines">'+others.map(function(e){
+      return '<div class="rnh-line"><span class="muted" data-nolang="1">'+esc(e.t||'')+'</span><span>'+esc(e.kind||'')+'</span><span data-nolang="1" style="flex:1;">'+esc(e.text||'')+'</span></div>';}).join('')+'</div>';
+    var dd=new Date(d+'T00:00:00');
+    return '<details class="rnh"><summary><span class="rnh-d"><span data-nolang="1">'+esc(d.slice(0,4)+'/'+(+d.slice(5,7))+'/'+(+d.slice(8,10)))+'</span>'
+      +(d===t?' <span class="rnh-today">きょう</span>':'')+'</span>'
+      +'<span class="rnh-tags">'
+        +(hm?'<span class="rnh-tag rnh-h"><span>おうちから</span>'+(rnHM(hm.at)?' <span data-nolang="1">'+esc(rnHM(hm.at))+'</span>':'')+(hm.writer?'（<span data-nolang="1">'+esc(hm.writer)+'</span>）':'')+'</span>':'')
+        +(pl.length?'<span class="rnh-tag rnh-p">園から</span>':'')
+      +'</span></summary><div class="rnh-body">'+(body||'<div class="muted">—</div>')+'</div></details>';
+  }).join('')+'</div>';
+}
+/* 送る前の確かめ（2026-12-08 訂正依頼書②）。「戻る」は入れた内容をそのまま残す。「送信する」で確定する */
+function rnConfirm(go){
+  var old=document.getElementById('rnCf');if(old)old.remove();
+  var d=document.createElement('div');d.id='rnCf';d.className='wa-ovl';
+  d.style.cssText='position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px;';
+  d.innerHTML='<div style="background:#fff;width:100%;max-width:400px;border-radius:18px;padding:22px 20px 18px;">'
+    +'<div style="font-weight:800;font-size:15.5px;line-height:1.6;">この内容で連絡帳を送信しますか？</div>'
+    +'<div class="muted" style="font-size:12.5px;line-height:1.8;margin-top:8px;">送信したあとは、書き直しや送り直しはできません。</div>'
+    +'<div style="display:flex;gap:10px;margin-top:16px;">'
+    +'<button type="button" class="btn sec" id="rnCfNo" style="flex:1;">戻る</button>'
+    +'<button type="button" class="btn" id="rnCfGo" style="flex:1;">送信する</button></div></div>';
+  document.body.appendChild(d);
+  try{if(typeof langApply==='function')langApply(d);}catch(e){}
+  var close=function(){d.remove();};
+  document.getElementById('rnCfNo').onclick=close;
+  d.onclick=function(ev){if(ev.target===d)close();};
+  document.getElementById('rnCfGo').onclick=function(){close();go();};
 }
 function wireRenraku(c){
   var $=function(id){return document.getElementById(id);};
+  if($('rn_day'))$('rn_day').querySelectorAll('[data-d]').forEach(function(b){b.onclick=function(){renrakuDay=b.getAttribute('data-d');renrakuDone=false;RN_DRAFT=null;render();};});
+  /* 送ったあとの画面：チャット（連絡のタブ）へ */
+  if($('rn_chat'))$('rn_chat').onclick=function(){tab='renraku';render();waScrollTop&&waScrollTop();};
   if(!$('rn_send'))return;
+  /* その他を選んだときだけ、名前を書く欄を出す */
+  document.querySelectorAll('[data-rnwho]').forEach(function(sl){sl.onchange=function(){var t=$(sl.getAttribute('data-rnwho'));if(t){t.style.display=sl.value==='その他'?'':'none';if(sl.value==='その他')t.focus();}};});
   var e=rnDraft(c);
   /* 行を足す・消すときは画面を描き直すので、その前に入れた値を下書きへ移す */
   function collect(){
     /* 園が外した項目は画面に無いので、あるものだけ読む（無い欄は下書きの値のまま） */
     var v=function(id,k){var x=$(id);if(x)e[k]=x.value;else if(e[k]==null)e[k]='';};
-    v('rn_temp','temp');v('rn_tempAt','tempAt');v('rn_bath','bath');v('rn_pb','pickupBy');v('rn_pa','pickupAt');v('rn_wr','writer');v('rn_body','body');v('rn_note','note');
+    v('rn_temp','temp');v('rn_tempAt','tempAt');v('rn_bath','bath');v('rn_pa','pickupAt');v('rn_body','body');v('rn_note','note');
+    var pb=rnWhoVal('rn_pb');if(pb!=null)e.pickupBy=pb;else if(e.pickupBy==null)e.pickupBy='';
+    var wr=rnWhoVal('rn_wr');if(wr!=null)e.writer=wr;else if(e.writer==null)e.writer='';
     document.querySelectorAll('[data-rnl]').forEach(function(x){var q=x.getAttribute('data-rnl').split('|'),r=(e[q[0]]||[])[+q[1]];if(r)r[q[2]]=x.value;});
     /* 園の独自の質問（短文・長文） */
     if(!e.ans)e.ans={};
@@ -5615,7 +5815,6 @@ function wireRenraku(c){
   document.querySelectorAll('[data-rnadd]').forEach(function(b){b.onclick=function(){collect();var k=b.getAttribute('data-rnadd');
     e[k].push(k==='meals'?{t:'',kind:'食事',what:''}:k==='stools'?{t:'',kind:'ふつう'}:{from:'',to:''});render();};});
   document.querySelectorAll('[data-rndel]').forEach(function(b){b.onclick=function(){collect();var q=b.getAttribute('data-rndel').split('|');e[q[0]].splice(+q[1],1);render();};});
-  $('rn_day').querySelectorAll('[data-d]').forEach(function(b){b.onclick=function(){renrakuDay=b.getAttribute('data-d');renrakuDone=false;RN_DRAFT=null;render();};});
   $('rn_send').onclick=function(){
     collect();
     var tf=parseFloat(e.temp);
@@ -5638,10 +5837,15 @@ function wireRenraku(c){
     /* ★文言は「〇〇は必須項目です」（2026-10-01 安田さんのご指示） */
     if(miss){toast('「'+miss+'」は必須項目です');return;}
     if(!o.temp&&!o.mood&&!o.bath&&!o.pickupBy&&!o.note&&!o.body&&!o.sleeps.length&&!o.stools.length&&!o.meals.length&&!o.qa.length&&!o.marks.length){toast('どれか1つ入れてから送ってください');return;}
-    var a=renrakuAll().filter(function(x){return !(String(x.childId)===String(c.id)&&x.date===renrakuDay);});
-    a.push(o);stSet('wa_renraku',a.slice(-600));RN_DRAFT=null;
-    try{WSYNC.mark('wa_renraku');if(WAPI.online()){clearTimeout(WSYNC.timer);WSYNC.push();}}catch(er){}
-    renrakuDone=true;render();
+    /* 送る前に確かめる。「戻る」なら下書き（RN_DRAFT）に入れた内容はそのまま */
+    rnConfirm(function(){
+      if(renrakuOf(c,renrakuDay)){render();return;}
+      o.at=new Date().toISOString();
+      var a=renrakuAll().filter(function(x){return !(String(x.childId)===String(c.id)&&x.date===renrakuDay);});
+      a.push(o);stSet('wa_renraku',a.slice(-600));RN_DRAFT=null;
+      try{WSYNC.mark('wa_renraku');if(WAPI.online()){clearTimeout(WSYNC.timer);WSYNC.push();}}catch(er){}
+      renrakuDone=true;render();
+    });
   };
 }
 /* ══ 連絡帳の1日の流れ（紙の連絡帳と同じ並び・2026-09-26 安田さんの見本）══════════════
@@ -5782,7 +5986,7 @@ function dayNotesHTML(c,opt){
   var t=todayISO();
   var att=((stGet('rec_登園シート',{})||{})[t]||{}).rows||{}; var r=att[c.id]||{};
   var a=stGet('rec_きょうの様子',{})||{};
-  var days=Object.keys(a).filter(function(d){return d<=t;}).sort().reverse().slice(0,7);
+  var days=Object.keys(a).filter(function(d){return opt.today?d===t:d<=t;}).sort().reverse().slice(0,7);
   var icons={'食事':'🍚','午睡':'😴','排泄':'🚽','気分':'😊','できごと':'✨','けが・体調':'🩹','まとめ':'📝'};
   var en=(typeof langNow==='function'&&langNow()==='en');
   var unread=opt.home&&rnParkUnread(c);
@@ -5815,7 +6019,8 @@ function dayNotesHTML(c,opt){
         +'<span class="muted" style="font-variant-numeric:tabular-nums;">'+esc(e.t||'')+'</span>'
         +'<span>'+(icons[e.kind]||'·')+' <span>'+esc(e.kind||'')+'</span></span><span style="flex:1;" data-nolang="1">'+esc(e.text||'')+'</span></div>';}).join('');
   });
-  if(!any)h+='<div class="muted" style="font-size:12.5px;">まだきょうの様子は届いていません</div>';
+  if(!any)h+='<div class="muted" style="font-size:12.5px;">まだきょうの様子は届いていません</div>'
+    +(opt.today?'<div class="muted" style="font-size:12px;margin-top:4px;">前の日の分は、下の「連絡帳の履歴」で見られます。</div>':'');
   return h+'</div>';
 }
 
@@ -5829,8 +6034,8 @@ function schoolInfoHTML(){
   var links=[['ホームページ',s.hp||'']]
             .filter(function(x){return x[1];});
   return '<h2 class="sec sec-b">🏫 所属スクール</h2>'
-    +'<div class="card petal-b"><div style="font-weight:700;font-size:14.5px;">'+esc(waSchoolName())+'</div>'
-    +rows.map(function(r){return '<div class="sirow"><span class="k">'+esc(r[0])+'</span><span>'+esc(r[1])+'</span></div>';}).join('')
+    +'<div class="card petal-b"><div style="font-weight:700;font-size:14.5px;" data-nolang="1">'+esc(waSchoolNameL())+'</div>'
+    +rows.map(function(r){return '<div class="sirow"><span class="k">'+esc(r[0])+'</span><span data-nolang="1">'+esc(r[1])+'</span></div>';}).join('')
     +(links.length?'<div class="silinks">'+links.map(function(l){
         return '<a class="chip" href="'+esc(l[1])+'" target="_blank" rel="noopener noreferrer">'+esc(l[0])+' ↗</a>';}).join('')+'</div>':'')
     +'<div class="silinks" style="margin-top:12px;">'
@@ -6499,19 +6704,31 @@ function meHTML(c){
   var os=waOrders().filter(function(o){return !c||String(o.childId)===String(c.id);}).slice().reverse();
   var joins=(stGet('wa_ev_joindetail',[])||[]).slice().reverse();
   var h2='<h2 class="sec sec-c">👤 マイページ</h2>';
+  /* マイページの中を「プロフィール」と「機能設定」に分ける（2026-12-08 訂正依頼書⑥⑦）。
+     機能設定には、ご利用状況の記録・サーバとの同期・利用規約とプライバシーポリシー・健康に関する情報・アカウントの削除を置く */
+  h2+='<div class="seg me-seg" id="meSeg"><button type="button" data-mesub="main" class="'+(meSub!=='settings'?'on':'')+'">プロフィール</button>'
+    +'<button type="button" data-mesub="settings" class="'+(meSub==='settings'?'on':'')+'">機能設定</button></div>';
+  if(meSub==='settings')return h2+meSettingsHTML();
   if(c){
-    /* プロフィール：フルネームとふりがな、生年月日、○歳児まで出す */
-    h2+='<div class="card petal-c">'
-      +'<div class="muted" style="font-size:11.5px;">'+esc(c.childKana||'')+'</div>'
-      +'<div style="font-weight:800;font-size:17px;margin-top:2px;">'+esc(c.childFull||c.child)+'</div>'
+    /* プロフィール：フルネームとふりがな、生年月日、○歳児まで出す。
+       写真は保護者が登録できる（未来WA のアイコンだけに使う・2026-12-08 訂正依頼書④） */
+    var kp=(stGet('wa_kid_photo',{})||{})[c.id];
+    h2+='<div class="card petal-c"><div class="me-prof">'
+      +'<div class="me-ph">'+waFaceHTML(c,72)
+        +'<label class="me-phbtn">'+(kp?'写真を変える':'写真を登録')+'<input type="file" id="meKidPh" accept="image/*" style="display:none;"></label>'
+        +(kp?'<button type="button" class="link me-phdel" id="meKidPhDel">写真を外す</button>':'')+'</div>'
+      +'<div style="min-width:0;flex:1;">'
+      +(langNow()==='en'&&waKidRomaji(c)?'':'<div class="muted" style="font-size:11.5px;" data-nolang="1">'+esc(c.childKana||'')+'</div>')
+      +'<div style="font-weight:800;font-size:17px;margin-top:2px;" data-nolang="1">'+esc(waKidFull(c))+'</div>'
       +'<div class="muted" style="margin-top:6px;">'+klassLabel(c)+'</div>'
       /* ★「生年月日　5/10」と続けて出していたので、英語にしても見出しだけ日本語で残っていた。
-         見出しと日付を分けて、見出しだけを訳す。 */
+         見出しと日付を分けて、見出しだけを訳す。日付は「2021/7/20」（曜日なし・2026-12-08 訂正依頼書③） */
       +'<div class="muted" style="margin-top:3px;"><span>生年月日</span>'+(langNow()==='en'?' ':'　')
-        +'<span>'+esc(fmtDate?fmtDate(c.dob):(c.dob||'—'))+'</span></div>'
+        +'<span data-nolang="1">'+esc(c.dob?fmtDob(c.dob):'—')+'</span></div>'
       /* ★園の名前と続けて1つの文にしていたので、英語にならなかった。園の名前だけを訳さない。 */
-      +'<div class="muted" style="margin-top:6px;"><span data-nolang="1">'+esc(waSchoolName())+'</span>'
-        +' とつながっています 🌸</div></div>'
+      +'<div class="muted" style="margin-top:6px;"><span data-nolang="1">'+esc(waSchoolNameL())+'</span>'
+        +' とつながっています 🌸</div></div></div>'
+      +'<div class="muted" style="font-size:11px;margin-top:10px;line-height:1.7;"><span>登録した写真は、未来WA のお子さまのアイコンにだけ使います。</span><span>園の記録の写真は変わりません。</span></div></div>'
       /* 保育料のご請求は、配属スクールより上に置く */
       +billHTML(c)
       +photoHTML(c)
@@ -6557,12 +6774,50 @@ function meHTML(c){
   })();
   /* Miralink File の入口は「お知らせ」タブへ移した（mfEntryHTML）。LINE 連携は使わない（2026-10-25 のご判断）ので出さない */
 
-  h2+=consentCardHTML();
-  h2+=healthCardHTML();
-  h2+=waTrackCardHTML();
-  h2+=waSyncCardHTML();
-  h2+=waDelCardHTML();
+  /* 規約・健康・ご利用状況・同期・アカウントの削除は「機能設定」へ移した（2026-12-08 訂正依頼書⑥⑦） */
+  h2+='<button type="button" class="btn sec" data-mesub="settings" style="margin-top:14px;">⚙️ 機能設定をひらく</button>';
   return h2;
+}
+var meSub='main';
+function meSettingsHTML(){
+  return '<div class="muted" style="font-size:12px;line-height:1.8;margin:2px 2px 0;">利用規約・健康に関する情報の同意、お知らせの受け取り、ご利用状況の記録、サーバとの同期を確かめたり変えたりできます。</div>'
+    +consentCardHTML()
+    +healthCardHTML()
+    +waTrackCardHTML()
+    +waSyncCardHTML()
+    +waDelCardHTML();
+}
+/* 写真を選んだら、320px 四方に切り抜いて縮めてから置く（サーバは1枚300KBまで・cleanKidPhoto） */
+function meKidPhotoWire(c){
+  var inp=document.getElementById('meKidPh');
+  if(inp)inp.onchange=function(){
+    var f=inp.files&&inp.files[0];if(!f)return;
+    if(!/^image\//.test(f.type||'')){toast('画像のファイルを選んでください');return;}
+    var rd=new FileReader();
+    rd.onload=function(){
+      var im=new Image();
+      im.onload=function(){
+        var S=320,cv=document.createElement('canvas');cv.width=S;cv.height=S;
+        var g=cv.getContext('2d'),m=Math.min(im.width,im.height);
+        g.fillStyle='#fff';g.fillRect(0,0,S,S);
+        g.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,S,S);
+        var url=cv.toDataURL('image/jpeg',0.82);
+        var o=stGet('wa_kid_photo',{})||{};o[c.id]=url;stSet('wa_kid_photo',o);
+        try{WSYNC.mark('wa_kid_photo');if(WAPI.online()){clearTimeout(WSYNC.timer);WSYNC.push();}}catch(er){}
+        toast('写真を登録しました');render();
+      };
+      im.onerror=function(){toast('この画像は読み込めませんでした');};
+      im.src=rd.result;
+    };
+    rd.readAsDataURL(f);
+  };
+  var del=document.getElementById('meKidPhDel');
+  if(del)del.onclick=function(){
+    if(!confirm('登録した写真を外しますか？'))return;
+    var o=stGet('wa_kid_photo',{})||{};delete o[c.id];stSet('wa_kid_photo',o);
+    try{WSYNC.mark('wa_kid_photo');if(WAPI.online()){clearTimeout(WSYNC.timer);WSYNC.push();}}catch(er){}
+    toast('写真を外しました');render();
+  };
 }
 function mfEntryHTML(c){
   var h2='';
@@ -6668,13 +6923,17 @@ function consentCardHTML(){
       +(stGet('wa_promo_ok',false)?'お知らせの受け取りをやめる':'お知らせを受け取る')+'</button>'
       :'<div class="muted" style="margin-top:7px;font-size:12px;">同意の記録がありません。</div>')
     +'<div style="display:flex;gap:8px;margin-top:11px;">'
-    +'<button class="btn sec" data-legal="terms" style="flex:1;font-size:12.5px;">利用規約</button>'
-    +'<button class="btn sec" data-legal="privacy" style="flex:1;font-size:12.5px;">プライバシーポリシー</button>'
+    /* ★スマホで「プライバシーポリシー」の最後の「ー」だけが次の行に落ちていた。
+       ことばの切れ目（プライバシー／ポリシー）でだけ折れるようにする（2026-12-08 訂正依頼書⑤） */
+    +'<button class="btn sec lg-btn" data-legal="terms" style="flex:1;font-size:12.5px;">利用規約</button>'
+    +'<button class="btn sec lg-btn" data-legal="privacy" style="flex:1;font-size:12.5px;"><span class="nw">プライバシー</span><wbr><span class="nw">ポリシー</span></button>'
     +'</div>'
     +'<button class="btn sec" id="lawBtn" style="margin-top:8px;width:100%;font-size:12.5px;">'
     +'特定商取引法に基づく表示</button></div>';
 }
 function wireMe(c){
+  document.querySelectorAll('[data-mesub]').forEach(function(b){b.onclick=function(){meSub=b.getAttribute('data-mesub');render();try{waScrollTop();}catch(e){}};});
+  if(c)meKidPhotoWire(c);
   var wd=document.getElementById('waDelOpen');
   if(wd)wd.onclick=waDelOpen;
   var g=document.getElementById('goLink');
@@ -7240,7 +7499,7 @@ function waIco(k,sz){
 var WA_SEC_ICO=[
   [/登園|降園|QR/,'walk'],[/連絡帳|様子/,'book'],[/出欠|欠席|お休み/,'clip'],[/カレンダー|予定/,'cal'],
   [/メッセージ|チャット|先生/,'chat'],[/写真/,'cam'],[/おたより|お知らせ|配信/,'bell'],[/請求|保育料|お支払/,'yen'],
-  [/身体|身長|体重|成長/,'ruler'],[/File|書類|資料/,'folder'],[/スクール|園の|園とつながる|所属/,'school'],
+  [/身体|身長|体重|成長|Growth/,'ruler'],[/File|書類|資料/,'folder'],[/スクール|園の|園とつながる|所属/,'school'],
   [/相談|アンケート/,'heart'],[/同意|規約|プライバシー|健康に関する/,'shield'],[/設定|同期|記録の/,'gear'],
   [/特集/,'star'],[/マイページ/,'user']
 ];
@@ -7309,7 +7568,8 @@ function portalHTML(c){
               クラスの名前だけを訳さず、あとは辞書で引けるように分ける。 */
            +'<div class="p"><span data-nolang="1">'+esc(c.klass)+'</span>クラス'
              +(waAgeLabel(c)?(langNow()==='en'?' ':'　')+'<span>'+esc(waAgeLabel(c))+'</span>':'')+'</div>'
-           +'<div class="n">'+esc(c.child)+' <span class="whoarrow">›</span></div></div></div>'
+           /* ★お子さまの呼び名（心春ちゃん）だけを出していた。園が登録したフルネームにする（英語は英語表記・2026-12-08 訂正依頼書④⑨） */
+           +'<div class="n"><span data-nolang="1">'+esc(waKidFull(c))+'</span> <span class="whoarrow">›</span></div></div></div>'
          : '<div class="p">未来WA</div><div class="n">園とつながっていません <span class="whoarrow">›</span></div>')+'</button>'
     /* ★ごきょうだいが同じメールで登録されているとき、いちばん最後に
        登録された子しか見られなかった。上の子の連絡帳・写真・請求が
@@ -7445,7 +7705,8 @@ function wirePortal(c){
   }
   else if(tab==='renrakucho'){
     /* 連絡帳（おうちでの様子）と、園からのお返事（きょうの様子） */
-    sc.innerHTML=renrakuHTML(c)+dayNotesHTML(c);
+    /* 下に「連絡帳の履歴」（送った分と届いた分・2026-12-08 訂正依頼書②） */
+    sc.innerHTML=renrakuHTML(c)+dayNotesHTML(c,{today:true})+rnHistoryHTML(c);
     /* 連絡帳のタブを開いたら、園からの連絡帳は読んだことにする（下のタブの「未読」も消える） */
     if(rnParkUnread(c)){rnParkSeen(c);var tb=document.querySelector('.tabbar .t-renrakucho .tbadge');if(tb)tb.remove();}
   }
@@ -7508,7 +7769,7 @@ function waHomeRnHTML(c){
     +'<div class="hrn-row"><div class="hrn-st">'
       +(r?'<span class="hrn-pill ok">記入済み</span><span class="muted" style="font-size:12.5px;">'+(hm?hm+' に園へ送りました':'園へ送りました')+'</span>'
          :'<span class="hrn-pill yet">未記入</span><span class="muted" style="font-size:12.5px;">まだ書いていません。登園の前に、おうちでの様子をお知らせください</span>')
-    +'</div><button class="btn'+(r?' sec':'')+' hrn-go" data-tab2="renrakucho">'+(r?'連絡帳を見る・書き直す':'連絡帳を書く')+'</button></div></div>';
+    +'</div><button class="btn'+(r?' sec':'')+' hrn-go" data-tab2="renrakucho">'+(r?'連絡帳を見る':'連絡帳を書く')+'</button></div></div>';
 }
 /* 園からのメッセージ（まだ読んでいないもの） */
 function waHomeDmHTML(c){
@@ -8227,7 +8488,10 @@ function growthHTML(c){
   var months=Object.keys(bm).sort();
   var rows=months.map(function(mk){var r=(bm[mk].rows||{})[c.id]||{};return {mk:mk,h:r.h,w:r.w};})
     .filter(function(r){return (r.h||r.w)&&((shared[r.mk]||{})[String(c.id)]);});
-  var head='<div class="card"><h2 class="sec sec-g">📈 '+esc(c.child)+'の身体記録</h2>';
+  /* ★英語にしても「心春ちゃんの身体記録」のまま残っていた。名前を分けて、英語は「Growth Records for 名前」（2026-12-08 訂正依頼書⑩） */
+  var head='<div class="card"><h2 class="sec sec-g">📈 '+(langNow()==='en'
+      ?'<span>Growth Records for <span data-nolang="1">'+esc(waKidFull(c))+'</span></span>'
+      :'<span><span data-nolang="1">'+esc(waKidFull(c))+'</span><span>の身体記録</span></span>')+'</h2>';
   if(!rows.length) return head+'<div class="empty">まだ身体測定のお知らせがありません。<br>園が結果をお知らせすると、こちらに出ます。</div></div>';
   // spark for height
   var hs=rows.map(function(r){return parseFloat(r.h)||0;});var mn=Math.min.apply(null,hs),mx=Math.max.apply(null,hs);var rng=(mx-mn)||1;
@@ -8374,7 +8638,7 @@ function dmHTML(c){
   var log='<div id="pdmLog" style="max-height:60vh;overflow-y:auto;display:flex;flex-direction:column;gap:9px;padding:4px 0;">'
     +(th.messages.length?th.messages.map(function(m){var mine=m.from==='parent';
       return '<div style="align-self:'+(mine?'flex-end':'flex-start')+';max-width:82%;">'
-        +'<div style="font-size:10.5px;color:#98a09a;margin-bottom:2px;text-align:'+(mine?'right':'left')+';">'+(mine?'あなた':esc(m.by||'園'))+' ・ '+esc(m.at)+'</div>'
+        +'<div style="font-size:10.5px;color:#98a09a;margin-bottom:2px;text-align:'+(mine?'right':'left')+';">'+(mine?'<span>あなた</span>':'<span data-nolang="1">'+esc(m.by||'園')+'</span>')+'<span data-nolang="1"> ・ '+esc(m.at)+'</span></div>'
         +'<div style="padding:10px 13px;border-radius:14px;font-size:14px;line-height:1.65;white-space:pre-wrap;'+(mine?'background:#0F6E56;color:#fff;border-bottom-right-radius:5px;':'background:#fff;border:1px solid #e7e8e3;border-bottom-left-radius:5px;')+'">'+esc(m.text)+'</div>'
         /* 園からのメッセージには「既読」と「返信する」を出す */
         +(mine?'':'<div class="dmacts">'
@@ -8537,7 +8801,8 @@ var WA_HELP={
     can:'おうちでの様子を園にお知らせし、園からのお返事（きょうの様子）を見るところです。',
     steps:['ホームの「きょうの連絡帳」に、きょうの分を書いたか（記入済み・未記入）が出ます。押すと連絡帳のタブが開きます。',
       '日付（きょう・きのう）を選び、体温・睡眠・食事などを入れて「園へ送る」を押します。',
-      '送ったあとも「書き直して送る」で直せます。園からのお返事は、下の「きょうの様子」に届きます。'],
+      '「園へ送る」を押すと確かめの画面が出ます。「送信する」で送られます。送ったあとは直せないので、追記や訂正はチャットで園へお知らせください。',
+      '園からのお返事は「きょうの様子」に届きます。いちばん下の「連絡帳の履歴」で、送った分と届いた分を日付ごとに読み返せます。'],
     tips:['登園の前に書いておくと、先生が登園のときに読めます。']};
   H.news={t:'お知らせ',
     kw:'おたより お知らせ 配信 デイリーレポート 添付 PDF カレンダー 行事 予定 Miralink File ファイル 書類 記入例 提出',
@@ -8554,8 +8819,10 @@ var WA_HELP={
   if(H.me){
     H.me.steps=['上から順に、お子さまの情報・保育料のご請求・写真・身体記録・所属スクールが並びます。',
       '写真は、園の行事の写真を見て、買うことができます。',
-      '園から届いた書類（Miralink File）は「お知らせ」タブにあります。'];
-    H.me.kw='請求 保育料 支払 カード 写真 身体 身長 体重 成長 プロフィール 所属 スクール 登録 同意 規約 設定';
+      '園から届いた書類（Miralink File）は「お知らせ」タブにあります。',
+      'お子さまの写真の横の「写真を登録」から、アイコンの写真を選べます。未来WA のアイコンにだけ使います。',
+      'いちばん上の「機能設定」で、利用規約・健康に関する情報の同意、お知らせの受け取り、ご利用状況の記録、サーバとの同期、アカウントの削除を確かめられます。'];
+    H.me.kw='請求 保育料 支払 カード 写真 身体 身長 体重 成長 プロフィール 所属 スクール 登録 同意 規約 設定 機能設定 同期 アイコン';
   }
   ['school','store','play','learn','connect'].forEach(function(k){delete H[k];});
 })();
@@ -10490,8 +10757,9 @@ function waSyncCardHTML(){
   return '<div class="card" style="margin-top:14px;">'
     +'<div style="font-weight:800;font-size:13.5px;">サーバとの同期</div>'
     +'<div class="muted" style="margin-top:7px;font-size:12px;line-height:1.8;">'
-    +'接続先　'+esc(WAPI.base())+'<br>園コード　'+esc(WAPI.tenant()||'（未設定）')+'<br>'
-    +'状態　<span id="waSyncMsg" style="opacity:.45;">'+esc(WSYNC.msg||(WAPI.online()?'つながっています':'ログインが必要です'))+'</span></div>'
+    /* 接続先のURLと園コードは出さない（2026-12-08 訂正依頼書⑥・安田さんのご判断 A）。状態と操作だけ */
+    +'園のサーバと、この端末の内容をそろえます。<br>'
+    +'<span>状態</span>　<span id="waSyncMsg" style="opacity:.45;">'+esc(WSYNC.msg||(WAPI.online()?'つながっています':'ログインが必要です'))+'</span></div>'
     +'<div style="display:flex;gap:8px;margin-top:11px;">'
     +'<button class="btn sec" id="waSyncNow" style="flex:1;font-size:12.5px;">いま同期する</button>'
     +'<button class="btn sec" id="waSyncOff" style="flex:1;font-size:12.5px;">接続をやめる</button>'
