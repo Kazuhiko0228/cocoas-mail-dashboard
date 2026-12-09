@@ -567,8 +567,6 @@ function wireLogin(){
 var NAV=[
   ['',[['home','ホーム']]],
   ['導入',[['wiz','オンボーディング'],['inq','お問い合わせ'],['apply','申込'],['pipe','導入パイプライン']]],
-  /* 保育園への営業メール（2026-12-09 安田さんのご依頼） */
-  ['営業',[['sales','営業メール']]],
   ['園',[['tenants','園の一覧'],['docs','書類（全園）'],['offboard','解約・データ返却']]],
   ['売上',[['bill','請求']]],
   ['決済・広告',[['pay','ストアのカード払い'],['tuition','保育料のカード払い'],['ads','広告']]],
@@ -611,7 +609,7 @@ function shell(inner){
 
 /* ── 画面の住所（#/…）。再読み込み・戻る・進むで同じ画面に戻れるように ── */
 var tTab='overview';
-var ROUTES={home:'home',sales:'sales',inq:'inquiries',apply:'apply',tenants:'schools',docs:'documents',bill:'billing',pay:'store-payments',
+var ROUTES={home:'home',inq:'inquiries',apply:'apply',tenants:'schools',docs:'documents',bill:'billing',pay:'store-payments',
   tuition:'tuition',pipe:'onboarding',wiz:'onboard',members:'settings/members',incidents:'incidents',offboard:'offboarding',ads:'ads',feat:'features',forms:'forms',aifb:'si-feedback',oplog:'oplog',fees:'settings/fees',sys:'settings/system',me:'settings/account'};
 /* 提出書類ナビ（2026-11-08 安田さん「運営側でもできるようにしたい」） */
 var T_TABS=[['overview','概要'],['contract','契約・請求'],['subsidy','補助金'],['accounts','アカウント'],['docs','書類'],['reqnav','提出書類ナビ・監査書類'],['abase','監査の項目'],['recf','記録の項目'],['log','変更ログ'],['support','サポート閲覧']];
@@ -4109,7 +4107,6 @@ function load(){
       API.call('GET','/admin/ads/log').then(function(j){DATA.adlog=j.log;}).catch(function(){DATA.adlog=null;})
     ]);
   if(view==='feat')  return API.call('GET','/admin/features').then(function(j){DATA.feat=j;});
-  if(view==='sales') return salesLoad();
   if(view==='apply') return API.call('GET','/admin/applications').then(function(j){DATA.apply=j;});
   if(view==='inq')   return API.call('GET','/admin/inquiries').then(function(j){DATA.inq=j;});
   if(view==='bill')  return Promise.all([
@@ -4245,7 +4242,7 @@ function render(){
   if(PWR.mode==='forgot'&&!API.token()){r.innerHTML=pwForgotHTML();wirePwForgot();opsSiMount();return;}
   if(!API.base()||!API.token()){r.innerHTML=loginHTML();wireLogin();opsSiMount();return;}
   var inner={wiz:wizHTML,home:homeHTML,inq:inqHTML,apply:applyHTML,tenants:tenantsHTML,one:tenantHTML,bill:billHTML,pay:payHTML,docs:docsHTML,forms:formsHTML,aifb:aifbHTML,ads:adsHTML,feat:featHTML,me:meHTML,
-    sys:sysHTML,fees:feesHTML,tuition:tuitionHTML,oplog:oplogHTML,pipe:pipeHTML,members:membersHTML,incidents:incidentsHTML,offboard:offboardHTML,sales:salesHTML}[view]||homeHTML;
+    sys:sysHTML,fees:feesHTML,tuition:tuitionHTML,oplog:oplogHTML,pipe:pipeHTML,members:membersHTML,incidents:incidentsHTML,offboard:offboardHTML}[view]||homeHTML;
   r.innerHTML=shell(inner());
   wire();
   opsSiMount();
@@ -4268,212 +4265,6 @@ function render(){
    ★公開中かつ期間内のものだけが保護者に出る。判断はサーバ（src/features.js）の1か所だけ。画面では絞らない。
    写真は先に上げて鍵だけを持たせる（広告と同じ）。写真は保護者の <img> でそのまま開ける住所（/features/image/…）。 */
 var featDraft=null, featMsg='';
-/* ══ 保育園への営業メール（2026-12-09 安田さんのご依頼）════════════
-   決めごとはサーバ（cocoas-api の src/sales.js）の頭にある。
-   ・差出人は 合同会社Vista 白神（代表社員）。返信はこの画面の「返信」で読む
-   ・送る前に2つの確かめ（決まりごと・SIの読み直し）。NG が1つでもあれば送るボタンを出さない
-   ・自動で送るのは、NG も注意も無く SI の読み直しも問題なしのものだけ（設定で入れたとき） */
-var salesTab='leads', salesOpen=null, salesMsg='', salesQ='', salesSt='', salesBusy={};
-var SALES_ST=['未着手','下書きあり','送信済み','返信あり','対象外','配信停止'];
-function salesLoad(){
-  return Promise.all([
-    API.call('GET','/admin/sales/status').then(function(j){DATA.sst=j;}),
-    API.call('GET','/admin/sales/leads').then(function(j){DATA.sleads=j.leads||[];}),
-    API.call('GET','/admin/sales/sends').then(function(j){DATA.ssends=j.sends||[];}),
-    API.call('GET','/admin/sales/replies').then(function(j){DATA.sreplies=j.replies||[];}),
-    API.call('GET','/admin/sales/config').then(function(j){DATA.scfg=j;})
-  ]);
-}
-function salesStPill(s){
-  var c={'未着手':'p-lead','下書きあり':'p-talk','送信済み':'p-mon','返信あり':'p-live','対象外':'p-lead','配信停止':'p-end'}[s]||'p-lead';
-  return '<span class="pill '+c+'">'+esc(s)+'</span>';
-}
-function salesSendPill(s){
-  var c={'確認待ち':'p-talk','送信':'p-mon','届いた':'p-live','宛先不明':'p-end','迷惑扱い':'p-end','失敗':'p-end'}[s]||'p-lead';
-  return '<span class="pill '+c+'">'+esc(s)+'</span>';
-}
-function salesDate(v){if(!v)return '';var d=new Date(new Date(v).getTime()+9*3600*1000).toISOString();return d.slice(5,10).replace('-','/')+' '+d.slice(11,16);}
-function salesHTML(){
-  var st=DATA.sst;
-  if(!st||!DATA.sleads)return '<h2>営業メール</h2><div class="empty">読み込んでいます…</div>';
-  var unread=(DATA.sreplies||[]).filter(function(x){return !x.handled;}).length;
-  var tabs=[['leads','園の一覧（'+DATA.sleads.length+'）'],['sends','送った記録'],['replies','返信'+(unread?'（未対応 '+unread+'）':'')],['settings','設定']];
-  return '<h2>営業メール</h2>'
-    +'<div class="lead">保育園のリストを取り込み、SI が園ごとに文面の一部を書いて、確かめてから送ります。返信もここで管理します。</div>'
-    +(salesMsg?'<div class="note ok">'+esc(salesMsg)+'</div>':'')
-    +(st.ready?'':'<div class="note bad">まだ送れません：'+esc(st.why)+'</div>')
-    +'<div class="row" style="font-size:12px;color:var(--mute);margin-bottom:6px;">'
-      +'<span>差出人：'+esc(st.from||'（未設定）')+'</span><span>／ きょう '+st.sentToday+' / '+st.dailyMax+' 通</span>'
-      +'<span>／ 自動で送る：'+(st.autoSend?'<b style="color:var(--ok)">入</b>':'切')+'</span>'
-      +(st.siReady?'':'<span style="color:var(--bad)">／ SI が使えない設定です</span>')+'</div>'
-    +'<div class="tabs" role="tablist">'+tabs.map(function(t){return '<button data-stab="'+t[0]+'" class="'+(salesTab===t[0]?'on':'')+'">'+esc(t[1])+'</button>';}).join('')+'</div>'
-    +({leads:salesLeadsHTML,sends:salesSendsHTML,replies:salesRepliesHTML,settings:salesSettingsHTML}[salesTab]||salesLeadsHTML)();
-}
-function salesLeadsHTML(){
-  var q=salesQ.toLowerCase();
-  var list=DATA.sleads.filter(function(l){
-    if(salesSt&&l.status!==salesSt)return false;
-    if(q&&(l.name+' '+l.area+' '+l.operator).toLowerCase().indexOf(q)<0)return false;
-    return true;});
-  var open=salesOpen?DATA.sleads.filter(function(l){return l.id===salesOpen;})[0]:null;
-  return '<div class="card"><h3>リストを取り込む</h3>'
-    +'<div class="row"><button class="btn sm" id="slImpSheet"'+(DATA.scfg&&DATA.scfg.config.sheetUrl?'':' disabled')+'>スプレッドシートから取り込む</button>'
-    +'<button class="btn sec sm" id="slImpPasteT">表を貼り付けて取り込む</button><span class="msg" id="slImpM"></span></div>'
-    +'<div class="hint">スプレッドシートのURLは「設定」に入れます（共有を「リンクを知っている全員が閲覧可」に）。同じ園をもう一度取り込んでも増えません（空いている欄だけ埋めます）。'
-    +'「03-XXXX」「sample」のような仮の値がある園には「確認が必要」と付きます。</div>'
-    +'<div id="slPasteBox" hidden><div class="f" style="margin-top:10px;"><label>スプレッドシートの表をそのまま貼り付け（見出しの行も含めて）</label><textarea id="slPaste" rows="6"></textarea></div>'
-    +'<button class="btn sm" id="slImpPaste">この内容で取り込む</button></div></div>'
-    +(open?salesDetailHTML(open):'')
-    +'<div class="row" style="margin-bottom:10px;"><input id="slQ" placeholder="園名・地域・運営会社で探す" value="'+esc(salesQ)+'" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;min-width:220px;">'
-    +'<select id="slSt" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;"><option value="">すべての状態</option>'
-    +SALES_ST.map(function(s){return '<option'+(salesSt===s?' selected':'')+'>'+s+'</option>';}).join('')+'</select>'
-    +'<span style="font-size:12px;color:var(--mute);">'+list.length+' 園</span></div>'
-    +(list.length?'<div class="tw"><table><thead><tr><th>園</th><th>運営会社</th><th>メールアドレス</th><th>状態</th><th>下書き・送信</th></tr></thead><tbody>'
-      +list.map(function(l){
-        var sends=(l.sends||[]).map(function(s){return '<div style="font-size:11.5px;">'+esc(s.toKind)+'：'+salesSendPill(s.state)+(s.state==='確認待ち'?(s.canSend?(s.autoOk?' <span style="color:var(--ok)">問題なし</span>':' <span style="color:var(--warn)">注意あり</span>'):' <span style="color:var(--bad)">NG</span>'):'')+'</div>';}).join('');
-        return '<tr data-slopen="'+l.id+'"'+(salesOpen===l.id?' style="background:var(--eg-w)"':'')+'><td><b>'+esc(l.name)+'</b><div style="font-size:11px;color:var(--mute);">'+esc(l.area)+'</div>'
-          +(/確認が必要/.test(l.note)?'<div style="font-size:11px;color:var(--bad);">確認が必要な値あり</div>':'')+'</td>'
-          +'<td>'+esc(l.operator)+'</td>'
-          +'<td style="font-size:11.5px;">'+(l.schoolEmail?'園：'+esc(l.schoolEmail):'<span style="color:var(--mute)">園：なし</span>')+'<br>'+(l.operatorEmail?'運営会社：'+esc(l.operatorEmail):'<span style="color:var(--mute)">運営会社：なし</span>')+'</td>'
-          +'<td>'+salesStPill(l.status)+(l.replies?' <span class="pill p-live">返信 '+l.replies+'</span>':'')+'</td><td>'+(sends||'<span style="font-size:11.5px;color:var(--mute)">—</span>')+'</td></tr>';
-      }).join('')+'</tbody></table></div>':'<div class="empty">'+(DATA.sleads.length?'条件に合う園がありません。':'まだ園がありません。上の「リストを取り込む」から入れてください。')+'</div>');
-}
-function salesDetailHTML(l){
-  var rs=l.research, busy=salesBusy[l.id];
-  var sends=(DATA.ssends||[]).filter(function(s){return s.leadId===l.id;});
-  var f=function(id,lab,val,ph){return '<div class="f"><label>'+lab+'</label><input id="'+id+'" value="'+esc(val||'')+'" placeholder="'+esc(ph||'')+'"></div>';};
-  return '<div class="card" id="slDetail" style="border-color:var(--eg);">'
-    +'<div class="row" style="justify-content:space-between;"><h3 style="margin:0;">'+esc(l.name)+' '+salesStPill(l.status)+'</h3><button class="btn sec sm" id="slClose">閉じる</button></div>'
-    +'<div style="font-size:12px;color:var(--mute);margin:6px 0 12px;">'+esc([l.area,l.address,l.kind,l.years,l.kids,l.phone].filter(Boolean).join('　'))+'</div>'
-    +(l.note?'<div class="note" style="margin-bottom:10px;">'+esc(l.note)+'</div>':'')
-    +'<div class="grid2">'+f('sl_se','園のメールアドレス',l.schoolEmail)+f('sl_oe','運営会社（'+esc(l.operator||'不明')+'）のメールアドレス',l.operatorEmail)
-    +f('sl_web','公式サイト',l.website,'https://')+f('sl_src','アドレスの出典（どこに載っていたか）',l.emailSource,'例：公式サイトのお問い合わせページ')+'</div>'
-    +'<div class="row"><select id="sl_status" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;">'+SALES_ST.map(function(s){return '<option'+(l.status===s?' selected':'')+'>'+s+'</option>';}).join('')+'</select>'
-    +'<button class="btn sec sm" id="slSave">この内容を保存</button>'
-    +'<button class="btn sm" id="slDraft"'+(busy?' disabled':'')+'>'+(busy?'SIが調べています…（1分ほど）':(sends.some(function(s){return s.state==='確認待ち';})?'SIで下書きを作り直す':'SIで下書きを作る'))+'</button><span class="msg" id="slDM"></span></div>'
-    +'<div class="hint">出典の無いアドレスには送れません。SI が公式のページで同じアドレスを見つけたときは、出典ありになります。</div>'
-    +(rs?'<div style="margin-top:12px;font-size:12px;"><b>SIが調べたこと</b>（確かさ '+Math.round((rs.confidence||0)*100)+'%）'
-      +(rs.siteUrl?'　<a href="'+esc(rs.siteUrl)+'" target="_blank" rel="noopener noreferrer">公式サイト</a>':'')
-      +'<ul style="margin:6px 0 0;padding-left:1.2em;">'+(rs.facts||[]).map(function(x){return '<li>'+esc(x.text)+(x.url?' <a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">出典</a>':'')+'</li>';}).join('')
-      +((rs.emailsFound||[]).length?'<li>公式に載っていたアドレス：'+rs.emailsFound.map(function(e){return esc(e.email)+' <a href="'+esc(e.url)+'" target="_blank" rel="noopener noreferrer">出典</a>';}).join('、')+'</li>':'')
-      +((rs.facts||[]).length?'':'<li>園の事実は見つかりませんでした</li>')+'</ul></div>':'')
-    +sends.map(salesSendCardHTML).join('')
-    +'</div>';
-}
-function salesSendCardHTML(s){
-  var ng=(s.rules||[]).filter(function(x){return x.lv==='ng';}), warn=(s.rules||[]).filter(function(x){return x.lv==='warn';});
-  var si=s.siReview, draft=s.state==='確認待ち';
-  return '<div style="border:1px solid var(--line);border-radius:10px;padding:12px 13px;margin-top:12px;">'
-    +'<div class="row" style="justify-content:space-between;"><b style="font-size:13px;">'+esc(s.toKind)+'あて：'+esc(s.to)+'</b>'+salesSendPill(s.state)+'</div>'
-    +(s.sentAt?'<div style="font-size:11.5px;color:var(--mute);">送信 '+salesDate(s.sentAt)+'（'+esc(s.sentBy)+'）</div>':'')
-    +(s.error?'<div class="note bad" style="margin-top:6px;">'+esc(s.error)+'</div>':'')
-    +(draft?'<div style="margin-top:8px;font-size:12px;">'
-      +'<div><b>確かめ① 決まりごと</b>：'+(ng.length?'<span style="color:var(--bad)">NG '+ng.length+'</span>':'<span style="color:var(--ok)">NGなし</span>')+(warn.length?'・<span style="color:var(--warn)">注意 '+warn.length+'</span>':'')+'</div>'
-      +((ng.length||warn.length)?'<ul style="margin:4px 0 0;padding-left:1.2em;">'+ng.map(function(x){return '<li style="color:var(--bad)">'+esc(x.t)+'</li>';}).join('')+warn.map(function(x){return '<li style="color:var(--warn)">'+esc(x.t)+'</li>';}).join('')+'</ul>':'')
-      +'<div style="margin-top:4px;"><b>確かめ② SIの読み直し</b>：'+(si?(si.ok?'<span style="color:var(--ok)">問題なし</span>':'<span style="color:var(--warn)">問題あり</span>'):'まだ')+'</div>'
-      +(si&&!si.ok?'<ul style="margin:4px 0 0;padding-left:1.2em;">'+(si.problems||[]).map(function(p){return '<li style="color:var(--warn)">'+esc(p)+'</li>';}).join('')+'</ul>':'')
-      +'</div>'
-      +'<div class="f" style="margin-top:10px;"><label>自由記載（この園に向けた段落）</label><textarea id="ssc_'+s.id+'" rows="4">'+esc(s.customText)+'</textarea></div>'
-    :'')
-    +'<details style="margin-top:6px;"><summary style="font-size:12px;cursor:pointer;">送る文面を見る（件名：'+esc(s.subject)+'）</summary><pre style="white-space:pre-wrap;font-family:inherit;font-size:12px;background:var(--line2);padding:10px;border-radius:8px;margin:6px 0 0;">'+esc(s.body)+'</pre></details>'
-    +(draft?'<div class="row" style="margin-top:10px;"><button class="btn sec sm" data-sssave="'+s.id+'">直して確かめ直す</button>'
-      +(s.canSend?'<button class="btn sm" data-sssend="'+s.id+'">'+(s.autoOk?'送る':'注意を確かめたうえで送る')+'</button>':'<span style="font-size:12px;color:var(--bad);">NG を直すまで送れません</span>')
-      +'<button class="btn warn sm" data-sscancel="'+s.id+'">この下書きをやめる</button><span class="msg" id="ssm_'+s.id+'"></span></div>':'')
-    +'</div>';
-}
-function salesSendsHTML(){
-  var list=(DATA.ssends||[]).filter(function(s){return s.state!=='確認待ち';});
-  var c=DATA.sst.sends||{};
-  return '<div class="row" style="margin-bottom:10px;font-size:12px;color:var(--mute);">'
-    +['確認待ち','送信','届いた','宛先不明','迷惑扱い','失敗'].map(function(k){return k+' '+(c[k]||0);}).join('　')+'</div>'
-    +(list.length?'<div class="tw"><table><thead><tr><th>送信</th><th>園</th><th>宛先</th><th>件名</th><th>状態</th><th>送った人</th></tr></thead><tbody>'
-      +list.map(function(s){return '<tr data-slgo="'+s.leadId+'"><td>'+salesDate(s.sentAt||s.createdAt)+'</td><td>'+esc(s.leadName)+'</td><td style="font-size:11.5px;">'+esc(s.toKind)+'：'+esc(s.to)+'</td><td>'+esc(s.subject)+'</td><td>'+salesSendPill(s.state)+'</td><td>'+esc(s.sentBy)+'</td></tr>';}).join('')
-      +'</tbody></table></div>':'<div class="empty">まだ送ったメールはありません。</div>');
-}
-function salesRepliesHTML(){
-  var list=DATA.sreplies||[];
-  return (list.length?list.map(function(r){
-    return '<div class="card"'+(r.handled?' style="opacity:.65"':'')+'><div class="row" style="justify-content:space-between;">'
-      +'<div><b>'+esc(r.leadName||'（どの園か分からない返信）')+'</b>　<span style="font-size:12px;color:var(--mute);">'+esc(r.from)+'・'+salesDate(r.at)+'</span></div>'
-      +'<div class="row">'+(r.unsubscribe?'<span class="pill p-end">配信停止のご依頼（止めました）</span>':'')+(r.handled?'<span class="pill p-live">対応済み</span>':'<span class="pill p-talk">未対応</span>')+'</div></div>'
-      +'<div style="font-weight:700;font-size:13px;margin-top:6px;">'+esc(r.subject)+'</div>'
-      +'<pre style="white-space:pre-wrap;font-family:inherit;font-size:12.5px;margin:6px 0 0;max-height:260px;overflow:auto;">'+esc(r.text)+'</pre>'
-      +'<div class="row" style="margin-top:10px;">'
-      +'<a class="btn sec sm" href="mailto:'+esc(r.from)+'?subject='+encodeURIComponent('Re: '+(r.subject||''))+'">メールで返信する</a>'
-      +(r.leadId?'<button class="btn sec sm" data-slgo="'+r.leadId+'">園を開く</button>':'')
-      +'<button class="btn sm" data-srh="'+r.id+'" data-v="'+(r.handled?'0':'1')+'">'+(r.handled?'未対応に戻す':'対応済みにする')+'</button></div></div>';
-  }).join(''):'<div class="empty">まだ返信はありません。返信は送信ごとの返信用アドレスに届き、ここに出ます。</div>');
-}
-function salesSettingsHTML(){
-  var c=(DATA.scfg&&DATA.scfg.config)||{};
-  var f=function(id,lab,val,ph,hint){return '<div class="f"><label>'+lab+'</label><input id="'+id+'" value="'+esc(val==null?'':val)+'" placeholder="'+esc(ph||'')+'">'+(hint?'<div class="hint">'+hint+'</div>':'')+'</div>';};
-  return '<div class="card"><h3>取り込み元</h3>'+f('sc_sheet','スプレッドシートのURL',c.sheetUrl,'https://docs.google.com/spreadsheets/d/…','共有を「リンクを知っている全員が閲覧可」にしてください。')+'</div>'
-    +'<div class="card"><h3>差出人と署名</h3><div class="grid2">'
-    +f('sc_fromName','差出人の表示名',c.fromName)+f('sc_company','会社名',c.company)
-    +f('sc_title','肩書き',c.title)+f('sc_sender','氏名',c.senderName)
-    +f('sc_address','住所（本文の署名に入ります）',c.address,'','特定電子メール法で、本文に住所の表示が要ります。空のあいだは送れません。')
-    +f('sc_site','サイトのURL',c.siteUrl)+'</div>'
-    +'<div class="hint">署名の見え方：</div><pre style="white-space:pre-wrap;font-family:inherit;font-size:12px;background:var(--line2);padding:10px;border-radius:8px;">'+esc((DATA.scfg&&DATA.scfg.signature)||'')+'</pre></div>'
-    +'<div class="card"><h3>文面のひな形</h3>'+f('sc_subject','件名',c.subject)
-    +'<div class="f"><label>本文</label><textarea id="sc_body" rows="16">'+esc(c.body||'')+'</textarea>'
-    +'<div class="hint">{宛名}（園名とご担当者様）・{自由記載}（SI が園ごとに書く段落）・{署名} を入れます。{園名}・{運営会社} も使えます。{自由記載} と {署名} は必ず入れてください。</div></div></div>'
-    +'<div class="card"><h3>送り方</h3>'
-    +f('sc_max','1日に送る上限（通）',c.dailyMax,'','新しい送信元は、はじめは少なく（1日30通ほど）から増やしてください。急に増やすと迷惑メール扱いになりやすくなります。')
-    +'<label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;"><input type="checkbox" id="sc_auto"'+(c.autoSend?' checked':'')+' style="margin-top:3px;"> '
-    +'<span><b>確認なしで自動で送る</b><br><span style="font-size:12px;color:var(--mute);">平日9〜17時に30分ごと、未着手の園を5園ずつ下書きにし、確かめ①で NG も注意も無く、確かめ②（SIの読み直し）も問題なしのものだけを上限まで送ります。それ以外は「確認待ち」に残ります。</span></span></label>'
-    +'<div class="row" style="margin-top:12px;"><button class="btn sm" id="scSave">設定を保存</button><button class="btn sec sm" id="scRun">自動の流れをいま1回動かす</button><span class="msg" id="scM"></span></div></div>';
-}
-function salesWire(){
-  document.querySelectorAll('[data-stab]').forEach(function(b){b.onclick=function(){salesTab=b.getAttribute('data-stab');salesMsg='';render();};});
-  var reload=function(msg){salesMsg=msg||'';render();};
-  if($('slImpPasteT'))$('slImpPasteT').onclick=function(){$('slPasteBox').hidden=!$('slPasteBox').hidden;};
-  var imp=function(body){say('slImpM','取り込んでいます…',true);
-    API.call('POST','/admin/sales/leads/import',body).then(function(j){reload(j.rows+' 園を読みました（新しく '+j.added+'・更新 '+j.updated+'）。');}).catch(function(e){say('slImpM',e.message);});};
-  if($('slImpSheet'))$('slImpSheet').onclick=function(){imp({});};
-  if($('slImpPaste'))$('slImpPaste').onclick=function(){var t=$('slPaste').value;if(!t.trim()){say('slImpM','表を貼り付けてください');return;}imp({text:t});};
-  if($('slQ'))$('slQ').oninput=function(){salesQ=$('slQ').value;var p=$('slQ').selectionStart;render();var q=$('slQ');if(q){q.focus();try{q.setSelectionRange(p,p);}catch(e){}}};
-  if($('slSt'))$('slSt').onchange=function(){salesSt=$('slSt').value;render();};
-  document.querySelectorAll('[data-slopen]').forEach(function(tr){tr.onclick=function(){var id=+tr.getAttribute('data-slopen');salesOpen=salesOpen===id?null:id;salesMsg='';render();if(salesOpen)window.scrollTo(0,0);};});
-  document.querySelectorAll('[data-slgo]').forEach(function(b){b.onclick=function(){salesTab='leads';salesOpen=+b.getAttribute('data-slgo');salesMsg='';render();window.scrollTo(0,0);};});
-  if($('slClose'))$('slClose').onclick=function(){salesOpen=null;render();};
-  if($('slSave'))$('slSave').onclick=function(){
-    say('slDM','保存しています…',true);
-    API.call('PUT','/admin/sales/leads/'+salesOpen,{schoolEmail:$('sl_se').value.trim(),operatorEmail:$('sl_oe').value.trim(),website:$('sl_web').value.trim(),emailSource:$('sl_src').value.trim(),status:$('sl_status').value})
-      .then(function(){reload('保存しました。下書きは確かめ直しました。');}).catch(function(e){say('slDM',e.message);});
-  };
-  if($('slDraft'))$('slDraft').onclick=function(){
-    var id=salesOpen;salesBusy[id]=true;render();
-    API.call('POST','/admin/sales/leads/'+id+'/draft',{}).then(function(){salesBusy[id]=false;reload('下書きを作りました。確かめの結果を見てください。');})
-      .catch(function(e){salesBusy[id]=false;render();say('slDM',e.message);});
-  };
-  document.querySelectorAll('[data-sssave]').forEach(function(b){b.onclick=function(){var id=b.getAttribute('data-sssave');
-    say('ssm_'+id,'確かめています…',true);
-    API.call('PUT','/admin/sales/sends/'+id,{customText:$('ssc_'+id).value}).then(function(){reload('直して確かめ直しました。');}).catch(function(e){say('ssm_'+id,e.message);});};});
-  document.querySelectorAll('[data-sssend]').forEach(function(b){b.onclick=function(){var id=+b.getAttribute('data-sssend');
-    var s=(DATA.ssends||[]).filter(function(x){return x.id===id;})[0];if(!s)return;
-    if(!confirm(s.to+' に送ります。\n件名：'+s.subject+(s.autoOk?'':'\n\n注意かSIの読み直しの指摘があります。確かめたうえで送りますか？')+'\n\n送ったあとは取り消せません。'))return;
-    say('ssm_'+id,'送っています…',true);
-    API.call('POST','/admin/sales/sends/'+id+'/send',{}).then(function(){reload(s.to+' に送りました。');}).catch(function(e){say('ssm_'+id,e.message);});};});
-  document.querySelectorAll('[data-sscancel]').forEach(function(b){b.onclick=function(){var id=b.getAttribute('data-sscancel');
-    if(!confirm('この下書きをやめます（送りません）。'))return;
-    API.call('POST','/admin/sales/sends/'+id+'/cancel',{}).then(function(){reload('下書きをやめました。');}).catch(function(e){say('ssm_'+id,e.message);});};});
-  document.querySelectorAll('[data-srh]').forEach(function(b){b.onclick=function(){
-    API.call('PUT','/admin/sales/replies/'+b.getAttribute('data-srh'),{handled:b.getAttribute('data-v')==='1'}).then(function(){reload('');}).catch(function(e){alert(e.message);});};});
-  if($('scSave'))$('scSave').onclick=function(){
-    var v=function(id){return $(id).value;};
-    var body={sheetUrl:v('sc_sheet').trim(),fromName:v('sc_fromName'),company:v('sc_company'),title:v('sc_title'),senderName:v('sc_sender'),address:v('sc_address'),siteUrl:v('sc_site').trim(),
-      subject:v('sc_subject'),body:v('sc_body'),dailyMax:Number(v('sc_max')),autoSend:$('sc_auto').checked};
-    if(body.autoSend&&!(DATA.scfg&&DATA.scfg.config.autoSend)&&!confirm('確認なしで自動で送るようにします。\n確かめで問題なしのものだけが、平日9〜17時に1日 '+body.dailyMax+' 通まで送られます。'))return;
-    say('scM','保存しています…',true);
-    API.call('PUT','/admin/sales/config',body).then(function(){reload('設定を保存しました。');}).catch(function(e){say('scM',e.message);});
-  };
-  if($('scRun'))$('scRun').onclick=function(){
-    if(!confirm('いま自動の流れを1回動かします。\n未着手の園を5園まで下書きにし、問題なしのものを送ります。'))return;
-    say('scM','動かしています…（数分かかることがあります）',true);
-    API.call('POST','/admin/sales/auto/run',{}).then(function(j){reload(j.skipped?('動かしませんでした：'+j.skipped):('下書き '+j.drafted+' 園・送信 '+j.sent+' 通・確認待ちに残した '+j.held+' 通'));}).catch(function(e){say('scM',e.message);});
-  };
-}
-
 function featImgUrl(k){return k?API.base()+'/features/image/'+encodeURIComponent(k):'';}
 function featPeriod(f){
   if(!f.startsOn&&!f.endsOn)return 'いつでも';
@@ -5407,7 +5198,6 @@ function wire(){
   /* 広告（ホームの広告枠）。入稿の口は運営だけなので、この画面にしか配線しない */
   if(view==='ads')adsWire();
   if(view==='feat')featWire();
-  if(view==='sales')salesWire();
   if(view==='aifb')aifbWire();
   if(view==='forms')formsWire();
 
