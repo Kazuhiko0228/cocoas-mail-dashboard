@@ -511,6 +511,12 @@ html.px-on [data-agopen],html.px-on #spayCard1,html.px-on #tuiStart,html.px-on [
   .mfpg.ed .mfmk{outline:1px dashed rgba(215,25,28,.55);cursor:move;touch-action:none;background:rgba(255,255,255,.35);}
   .mfpg.ed .mfmk.on{outline:2px solid #D7191C;background:rgba(255,240,240,.6);}
   .mfpg.placing{cursor:crosshair;outline:3px solid #F0B429;}
+  /* ★赤文字の点線の枠が、文字ではなく決まった幅（ページの35％）で出ていた。
+     文字より大きな枠の中に収まって見えるので、はみ出しや、もとの字への重なりに気づけなかった。
+     編集の画面だけ、枠を文字の大きさに合わせる。折り返す幅（max-width）は前と同じなので、
+     保護者の画面・印刷での文字の並びは変わらない（2026-12-13 安田さんのご指示） */
+  .mfpg.ed .mfmk.k-text{width:auto!important;}
+  .mfpg.ed .mfmk.mfghost{opacity:.55;pointer-events:none;outline:1px dashed #D7191C;background:rgba(255,240,240,.5);}
   /* 記号（2026-12-06）：✔・丸・ばつ・訂正線。線の太さは文字の大きさ（em）に合わせるので、画面でも印刷でも同じ割合 */
   .mfmk.k-check{white-space:nowrap;width:auto!important;line-height:1;}
   .mfmk.k-circle{border:.12em solid #D7191C;border-radius:50%;box-sizing:border-box;}
@@ -24698,7 +24704,7 @@ function mfileMkPrintCss(cls){
 function mfileMkPlace(el,mk){
   var k=mfileMkKind(mk),on=el.classList.contains('on');
   el.className='mfmk k-'+k+(on?' on':'');
-  el.style.left=(mk.x*100)+'%';el.style.top=(mk.y*100)+'%';el.style.width=(mk.w*100)+'%';
+  el.style.left=(mk.x*100)+'%';el.style.top=(mk.y*100)+'%';el.style.width=(mk.w*100)+'%';el.style.maxWidth=(mk.w*100)+'%';
   el.style.height=mfileMkHasH(mk)?((+mk.h||0.03)*100)+'%':'';
   el.setAttribute('data-fs',String(mk.fs));
   if(k==='text')el.textContent=mk.text||'';
@@ -25081,8 +25087,40 @@ function mfileDragInit(){
     document.addEventListener('touchcancel',up);
   }
 }
+/* 押した所から、置く印（位置・幅・大きさ）を決める。置く前の形（mfileGhost）にも同じものを使う。
+   ★赤文字は押した所が文字の左上になっていたので、欄の真ん中を押すと文字が右下へはみ出し、
+     もとから印刷されている字（「年 月 日」など）に重なっていた。保護者には「ずれている」ように見えた。
+     押した所が、文字の左端の、縦の真ん中になるようにした（2026-12-13 安田さんのご指示）。
+     しまう値（x・y＝文字の左上）は前と同じなので、すでに置いた赤文字・保護者の画面・印刷は変わらない。 */
+function mfileMkAt(placing,p,r){
+  var kind=(MF_MK_KINDS.indexOf(placing)>=0)?placing:'text';
+  /* 種類ごとのはじめの大きさ。記号は押した所が真ん中になるように置く */
+  var def={text:{w:0.35,fs:0.022},check:{w:0.04,fs:0.03},circle:{w:0.12,h:0.03,fs:0.02},cross:{w:0.05,h:0.035,fs:0.02},line:{w:0.2,fs:0.02}}[kind];
+  var w=def.w,x=(p.x-r.left)/r.width,y=(p.y-r.top)/r.height;
+  if(kind!=='text'){x-=w/2;y-=(def.h||0.015)/2;}
+  /* 1行の高さ＝文字の大きさ×1.35（.mfmk の line-height）。その半分だけ上へ */
+  else y-=def.fs*1.35*r.width/r.height/2;
+  var mk={x:Math.max(0,Math.min(1-w,x)),y:Math.max(0,Math.min(0.98,y)),w:w,fs:def.fs,text:kind==='text'?'記入例':''};
+  if(kind!=='text')mk.k=kind;
+  if(def.h)mk.h=def.h;
+  return mk;
+}
+/* 置く前に、指（マウス）の所へ薄く形を出す。どこに入るかを見てから押せるように（2026-12-13 安田さんのご指示） */
+function mfileGhostOff(pg){var g=pg&&pg.querySelector('.mfghost');if(g)g.remove();}
+function mfileGhost(pg,e){
+  if(!MF_UI.placing){mfileGhostOff(pg);return;}
+  var r=pg.getBoundingClientRect();if(!r.width||!r.height)return;
+  var mk=mfileMkAt(MF_UI.placing,mfilePt(e),r);mk.id='ghost';
+  var g=pg.querySelector('.mfghost');
+  if(!g){g=mfileMkEl(mk);pg.appendChild(g);}else mfileMkPlace(g,mk);
+  g.classList.add('mfghost');g.removeAttribute('data-mk');
+  g.style.fontSize=(mk.fs*r.width)+'px';
+}
 function mfileEdWire(pg){
   mfileDragInit();
+  /* 置く前の形を、マウスの動きに合わせて出す（指の端末では、押した所にそのまま置く） */
+  pg.addEventListener('mousemove',function(e){mfileGhost(pg,e);});
+  pg.addEventListener('mouseleave',function(){mfileGhostOff(pg);});
   /* 置く・選ぶのをやめる */
   pg.addEventListener('click',function(e){
     if(e.target.closest&&e.target.closest('.mfmk'))return;
@@ -25091,14 +25129,10 @@ function mfileEdWire(pg){
     if(!r.width||!r.height)return;
     mfileMkFlush();
     var d=mfileDocOf(MF_UI.id);if(!d||!d.draft)return;
-    var kind=(MF_MK_KINDS.indexOf(MF_UI.placing)>=0)?MF_UI.placing:'text';
-    /* 種類ごとのはじめの大きさ。記号は押した所が真ん中になるように置く */
-    var def={text:{w:0.35,fs:0.022},check:{w:0.04,fs:0.03},circle:{w:0.12,h:0.03,fs:0.02},cross:{w:0.05,h:0.035,fs:0.02},line:{w:0.2,fs:0.02}}[kind];
-    var w=def.w,x=(p.x-r.left)/r.width,y=(p.y-r.top)/r.height;
-    if(kind!=='text'){x-=w/2;y-=(def.h||0.015)/2;}
-    var mk={id:mfileMkId(d.draft),pg:MF_UI.pg,x:Math.max(0,Math.min(1-w,x)),y:Math.max(0,Math.min(0.98,y)),w:w,fs:def.fs,text:kind==='text'?'記入例':''};
-    if(kind!=='text')mk.k=kind;
-    if(def.h)mk.h=def.h;
+    mfileGhostOff(pg);
+    var mk=mfileMkAt(MF_UI.placing,p,r);
+    mk.id=mfileMkId(d.draft);mk.pg=MF_UI.pg;
+    var kind=mfileMkKind(mk);
     d.draft.marks=(d.draft.marks||[]).concat([mk]);
     if(!mfileDocPut(d))return;
     MF_UI.placing=false;pg.classList.remove('placing');
