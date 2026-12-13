@@ -118,6 +118,38 @@ table.t th{background:var(--line-2);font-weight:700;font-size:11.5px;color:var(-
 
 footer{margin-top:46px;border-top:1px solid var(--line);padding-top:16px;font-size:11.5px;color:var(--muted-2);line-height:1.9}
 
+
+/* 左の目次（2026-12-13 安田さんのご指示）。
+   組の名前を押すとそこへ飛ぶ。マウスを載せると、その組の中の機能が右に出て、そこからも飛べる。
+   中身は下の script がページの見出しから作るので、見出しを足せば目次にも自動で出る。紙には出さない。 */
+.rail{position:fixed;left:16px;top:76px;bottom:16px;width:210px;z-index:30;overflow-y:auto;
+  background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 6px}
+.rail .rh{font-size:10.5px;letter-spacing:.16em;font-weight:700;color:var(--muted-2);padding:2px 10px 8px}
+.rail ul{list-style:none}
+.rail .ch>a{display:grid;grid-template-columns:24px 1fr;gap:6px;align-items:baseline;
+  padding:6px 10px;border-radius:7px;text-decoration:none;color:var(--ink-2);font-size:12.5px;font-weight:700;line-height:1.5}
+.rail .ch>a .n{font-size:11px;color:var(--edu);font-variant-numeric:tabular-nums}
+.rail .ch>a:hover,.rail .ch.on>a{background:var(--ml-soft);color:var(--ml)}
+.rail .ch.cur>a{box-shadow:inset 3px 0 0 var(--ml);color:var(--ml)}
+.rail .fly{display:none;position:fixed;width:290px;background:#fff;border:1px solid var(--line);border-radius:10px;
+  box-shadow:0 10px 30px rgba(23,38,45,.14);padding:10px 8px;z-index:31}
+.rail .ch.on .fly{display:block}
+.rail .fly .sg{display:block;font-size:12px;font-weight:800;color:var(--ink);padding:7px 8px 4px;margin-top:4px;border-top:1px solid var(--line-2);border-radius:0}
+.rail .fly .sg:first-child{border-top:0;margin-top:0}
+.rail .fly{max-height:calc(100vh - 20px);overflow-y:auto}
+.rail .fly a{display:block;padding:5px 8px;border-radius:6px;font-size:12px;line-height:1.55;color:var(--ink-2);text-decoration:none}
+.rail .fly a:hover{background:var(--ml-soft);color:var(--ml)}
+.rail .fly a small{display:block;font-size:10.5px;color:var(--muted-2)}
+.railBtn{display:none;position:fixed;left:14px;bottom:14px;z-index:32;font-family:inherit;font-size:13px;font-weight:700;
+  background:var(--ml);color:#fff;border:0;border-radius:22px;padding:10px 16px;box-shadow:0 6px 18px rgba(79,43,196,.3);cursor:pointer}
+/* 画面が狭いときは左に置く場所が無いので、左下の「目次」ボタンで出し入れする */
+@media(max-width:1340px){
+  .rail{display:none;top:auto;bottom:62px;max-height:70vh;width:250px;box-shadow:0 10px 30px rgba(23,38,45,.18)}
+  .rail.open{display:block}
+  .railBtn{display:block}
+}
+@media print{.rail,.railBtn{display:none!important}}
+
 @media(max-width:680px){
   .sheet{padding:24px 16px 50px}
   .two,.side,.legend{grid-template-columns:1fr}
@@ -176,6 +208,8 @@ footer{margin-top:46px;border-top:1px solid var(--line);padding-top:16px;font-si
   <a href="hp.html" style="display:flex;align-items:center;gap:11px"><img src="img/logo_miralink.png" alt="Miralink"></a>
   <button class="pr" id="pr">この手引きを印刷する</button>
 </div></div>
+<nav class="rail" id="rail" aria-label="目次"><div class="rh">目次</div><ul id="railList"></ul></nav>
+<button class="railBtn" id="railBtn" type="button">目次</button>
 <div class="sheet">
 
 <!-- ═════ 表紙・目次 ═════ -->
@@ -916,6 +950,55 @@ footer{margin-top:46px;border-top:1px solid var(--line);padding-top:16px;font-si
 </div>
 <script>
 document.getElementById('pr').addEventListener('click',function(){window.print();});
+/* 左の目次を、ページの見出し（組の h2 と、機能の h3）から作る */
+(function(){
+  var list=document.getElementById('railList'),rail=document.getElementById('rail'),btn=document.getElementById('railBtn');
+  var secs=document.querySelectorAll('section.pg'),items=[],i,j;
+  function txt(el){var c=el.cloneNode(true),x=c.querySelectorAll('.n,.cat,.who');for(var k=0;k<x.length;k++)x[k].parentNode.removeChild(x[k]);return c.textContent.replace(/\s+/g,' ').trim();}
+  function esc(t){return t.replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  /* 1つの組が紙2〜3枚に分かれている所は、id の無い section が続きになっている。続きの h3 も同じ組に入れる */
+  var chs=[],cur=null,sid=0;
+  for(i=0;i<secs.length;i++){
+    var sc=secs[i],h2=sc.querySelector('h2');if(!h2)continue;
+    if(!sc.id&&cur){sid++;sc.id=cur.id+'-p'+sid;sc.style.scrollMarginTop='70px';cur.sub+='<div class="sg">'+esc(txt(h2))+'</div>';}
+    else{sid=0;var n=h2.querySelector('.n');var ta=document.querySelector('.toc a[href="#'+sc.id+'"]');
+      cur={id:sc.id,n:n?n.textContent:'',t:ta?txt(ta).replace(ta.querySelector('small')?txt(ta.querySelector('small')):'','').trim():txt(h2),sub:'<a href="#'+sc.id+'" class="sg">'+esc(txt(h2))+'</a>'};chs.push(cur);items.push(sc);}
+    var fns=sc.querySelectorAll('.fn h3');
+    for(j=0;j<fns.length;j++){
+      var h3=fns[j];if(!h3.id)h3.id=sc.id+'-'+(j+1);h3.style.scrollMarginTop='70px';
+      var w=h3.querySelector('.who');
+      cur.sub+='<a href="#'+h3.id+'">'+esc(txt(h3))+(w?'<small>'+esc(w.textContent)+'</small>':'')+'</a>';
+    }
+  }
+  var html='';
+  for(i=0;i<chs.length;i++){var c=chs[i];
+    html+='<li class="ch" data-sec="'+c.id+'"><a href="#'+c.id+'"><span class="n">'+esc(c.n)+'</span><span>'+esc(c.t)+'</span></a>'
+      +'<div class="fly">'+c.sub+'</div></li>';}
+  list.innerHTML=html;
+  var lis=list.querySelectorAll('.ch'),timer=null;
+  function closeAll(){for(var k=0;k<lis.length;k++)lis[k].classList.remove('on');}
+  /* マウスを載せたら、その組の中身を右に出す（すぐ消えないように少し待つ） */
+  for(i=0;i<lis.length;i++)(function(li){
+    li.addEventListener('mouseenter',function(){
+      clearTimeout(timer);closeAll();var f=li.querySelector('.fly');if(!f)return;
+      li.classList.add('on');var r=li.getBoundingClientRect(),rr=rail.getBoundingClientRect();
+      f.style.left=(rr.right+6)+'px';
+      var top=r.top-10,h=f.offsetHeight;if(top+h>window.innerHeight-10)top=Math.max(10,window.innerHeight-10-h);
+      f.style.top=top+'px';
+    });
+    li.addEventListener('mouseleave',function(){timer=setTimeout(function(){li.classList.remove('on');},180);});
+  })(lis[i]);
+  list.addEventListener('click',function(e){var a=e.target.closest?e.target.closest('a'):null;if(!a)return;closeAll();if(window.innerWidth<=1340)rail.classList.remove('open');});
+  btn.addEventListener('click',function(){rail.classList.toggle('open');});
+  /* いま読んでいる組に印を付ける */
+  function mark(){
+    var y=window.scrollY+120,cur=null;
+    for(var k=0;k<items.length;k++)if(items[k].offsetTop<=y)cur=items[k].id;
+    for(k=0;k<lis.length;k++)lis[k].classList.toggle('cur',lis[k].getAttribute('data-sec')===cur);
+  }
+  window.addEventListener('scroll',mark,{passive:true});mark();
+})();
+
 </script>
 </body>
 </html>
