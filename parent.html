@@ -2696,11 +2696,13 @@ function waIsDownload(p){ return !!p && String(p.cat||'')==='ダウンロード�
    買っても渡せない（見本の「季節の工作キット ダウンロード版」がその形だった）。
    渡す用意ができている商品だけを申し込めるようにする。 */
 function waDownloadReady(p){
+  if(waInApp())return false;                 /* アプリではデータを売らない（waInApp の説明） */
   if(!WAPI.online())return false;
   if(!WDL.availLoaded)return false;          /* まだ確かめられていない間は出さない */
   return p ? WDL.canSell(p.id) : true;
 }
 function waDownloadNote(p){
+  if(waInApp())return waInAppSaleNote('ダウンロード教材');
   var connected=WAPI.online();
   return '<div class="card" style="border-left:3px solid var(--o);">'
     +'<div style="font-weight:700;font-size:13.5px;">いまはこのアプリでお渡しできません</div>'
@@ -3615,6 +3617,19 @@ function photoHTML(c){
   return h+'</div>';
 }
 
+/* アプリ（Android・iPhone）の中で開いているか。native-shim.js が MIRA_APP を置く。
+   アプリでは、写真やダウンロード教材のようなデータの販売をしない（2026-12-13 安田さんのご判断・A案）。
+   ストアの決まりで、アプリの中でデータを売るときはストアの課金を使う必要があり、
+   いまのカード払い（決済代行会社）のままでは審査に通らないため。ブラウザ版はこれまでどおり買える。
+   お求めずみの写真の「受け取る」は、アプリでも使える。 */
+function waInApp(){ return !!window.MIRA_APP; }
+function waInAppSaleNote(what){
+  return '<div class="card" style="border-left:3px solid var(--o);">'
+    +'<div style="font-weight:700;font-size:13.5px;">'+what+'のご購入は、アプリではお取り扱いしていません</div>'
+    +'<div class="muted" style="font-size:12px;margin-top:5px;line-height:1.8;">'
+    +'お求めずみのものは、アプリでもダウンロードできます。</div></div>';
+}
+
 /* イベントを1つ開いたところ（写真を選んで買う） */
 function photoPageHTML(){
   var e=WPH.ev, ps=WPH.photos;
@@ -3631,8 +3646,8 @@ function photoPageHTML(){
   var h='<button class="pback" id="wphBack">‹ もどる</button>'
     +'<div class="card"><h2 class="sec sec-c" style="margin-top:0;">'+esc(e.name)+'</h2>'
     +'<div class="muted" style="font-size:12.5px;line-height:1.9;">'
-    +(e.shot_on?wphDate(e.shot_on)+' 撮影　／　':'')+ps.length+'枚　'
-    +'／　1枚 '+wphYen(yen)+'（税込）'
+    +(e.shot_on?wphDate(e.shot_on)+' 撮影　／　':'')+ps.length+'枚'
+    +(waInApp()?'':'　／　1枚 '+wphYen(yen)+'（税込）')
     +(e.open_to?'<br>販売は '+wphDate(e.open_to)+' までです。'
       +'<b>お求めいただいた写真は、そのあともダウンロードできます。</b>':'')
     +'</div>'
@@ -3655,6 +3670,8 @@ function photoPageHTML(){
           : pend.ids[String(p.id)]
           ? '<span style="position:absolute;left:4px;top:4px;background:var(--o);color:#fff;'
             +'font-size:10px;padding:1px 6px;border-radius:99px;">お支払い手続き中</span>'
+          : waInApp()
+          ? ''
           : '<label style="position:absolute;right:4px;top:4px;background:rgba(255,255,255,.92);'
             +'border-radius:6px;padding:2px 5px;cursor:pointer;">'
             +'<input type="checkbox" data-wphpick="'+esc(p.id)+'"'+(on?' checked':'')
@@ -3669,6 +3686,9 @@ function photoPageHTML(){
     +'</div></div>';
 
   /* お試し・テスト決済の札。本番では何も出ない。 */
+  /* ★アプリでは買うところを出さない。選ぶ印も上で外してある。
+     手続き中のぶんの「お支払いを続ける」も、決済のページへ移るので出さない。 */
+  if(waInApp())return h+waInAppSaleNote('写真');
   h+=payNoteHTML();
   /* お支払いページへ移ったまま戻っていないぶんがあるときは、新しく買わせず、続けるかやめるかを選んでもらう。
      もう1件作ると、サーバが前の1件を取り消すので、保護者には「何が残っているか」が見えなくなる。 */
@@ -4062,7 +4082,7 @@ var EN_DICT={
 '📅 出欠・連絡':'📅 Attendance & Notices','💬 園からの個人メッセージ':'💬 Messages from school','📢 園からのおたより・お知らせ':'📢 Newsletters',
 '📷 写真':'📷 Photos','日付':'Date','区分':'Type','欠席':'Absent','送迎時間変更':'Pickup time change','病欠':'Sick','都合欠':'Personal',
 '伝えたいこと（自由記入）':'Message (optional)','この内容を送信する':'Send','🗒 連絡の履歴':'🗒 History','既読':'Read','返信する':'Reply',
-'送信する':'Send','登録する':'Register','写真を見る':'View photos','この写真を購入する':'Buy these photos','受け取る':'Download',
+'送信する':'Send','写真のご購入は、アプリではお取り扱いしていません':'Photos cannot be purchased in the app','ダウンロード教材のご購入は、アプリではお取り扱いしていません':'Downloadable materials cannot be purchased in the app','お求めずみのものは、アプリでもダウンロードできます。':'Items you have already purchased can still be downloaded in the app.','登録する':'Register','写真を見る':'View photos','この写真を購入する':'Buy these photos','受け取る':'Download',
 'お求めずみ':'Purchased','きょうの様子':'Today’s Updates','✨ きょうの様子':'✨ Today’s Updates','登園':'Drop-off','降園':'Pick-up','お迎え':'Picked up by',
 'まだきょうの様子は届いていません':'No updates yet today','食事':'Meal','午睡':'Nap','排泄':'Toilet','気分':'Mood','できごと':'Moment','けが・体調':'Injury / health',
 '💴 保育料のご請求':'💴 Tuition invoices','お支払い済み':'Paid','お支払いのお願い':'Payment due','お支払期日：':'Due: ',
