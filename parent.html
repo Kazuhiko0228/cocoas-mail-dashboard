@@ -3618,11 +3618,16 @@ function photoHTML(c){
 }
 
 /* アプリ（Android・iPhone）の中で開いているか。native-shim.js が MIRA_APP を置く。
-   アプリでは、写真やダウンロード教材のようなデータの販売をしない（2026-12-13 安田さんのご判断・A案）。
-   ストアの決まりで、アプリの中でデータを売るときはストアの課金を使う必要があり、
-   いまのカード払い（決済代行会社）のままでは審査に通らないため。ブラウザ版はこれまでどおり買える。
-   お求めずみの写真の「受け取る」は、アプリでも使える。 */
+   写真：アプリでも選んで「購入する」まで押せる。押すと、選んだ写真を持ってブラウザ版の同じ行事へ移り、
+   お支払いはブラウザで行う（2026-12-14 安田さんのご指示「購入ボタンを押したらブラウザに飛ぶように」）。
+   ★12/13 にいったんアプリでは買うところを丸ごと隠したが、これに替えた。
+   ダウンロード教材は、アプリでは申し込めないまま（12/13 のA案のまま）。 */
 function waInApp(){ return !!window.MIRA_APP; }
+function wphBrowserUrl(evId,ids){
+  var ok=function(v){return String(v).replace(/[^A-Za-z0-9_-]/g,'').slice(0,64);};
+  return 'https://mirai-wa.com/?photo=1&ev='+encodeURIComponent(ok(evId))
+    +(ids.length?'&pick='+encodeURIComponent(ids.map(ok).filter(Boolean).slice(0,200).join(',')):'');
+}
 function waInAppSaleNote(what){
   return '<div class="card" style="border-left:3px solid var(--o);">'
     +'<div style="font-weight:700;font-size:13.5px;">'+what+'のご購入は、アプリではお取り扱いしていません</div>'
@@ -3647,7 +3652,7 @@ function photoPageHTML(){
     +'<div class="card"><h2 class="sec sec-c" style="margin-top:0;">'+esc(e.name)+'</h2>'
     +'<div class="muted" style="font-size:12.5px;line-height:1.9;">'
     +(e.shot_on?wphDate(e.shot_on)+' 撮影　／　':'')+ps.length+'枚'
-    +(waInApp()?'':'　／　1枚 '+wphYen(yen)+'（税込）')
+    +'　／　1枚 '+wphYen(yen)+'（税込）'
     +(e.open_to?'<br>販売は '+wphDate(e.open_to)+' までです。'
       +'<b>お求めいただいた写真は、そのあともダウンロードできます。</b>':'')
     +'</div>'
@@ -3670,8 +3675,6 @@ function photoPageHTML(){
           : pend.ids[String(p.id)]
           ? '<span style="position:absolute;left:4px;top:4px;background:var(--o);color:#fff;'
             +'font-size:10px;padding:1px 6px;border-radius:99px;">お支払い手続き中</span>'
-          : waInApp()
-          ? ''
           : '<label style="position:absolute;right:4px;top:4px;background:rgba(255,255,255,.92);'
             +'border-radius:6px;padding:2px 5px;cursor:pointer;">'
             +'<input type="checkbox" data-wphpick="'+esc(p.id)+'"'+(on?' checked':'')
@@ -3686,9 +3689,6 @@ function photoPageHTML(){
     +'</div></div>';
 
   /* お試し・テスト決済の札。本番では何も出ない。 */
-  /* ★アプリでは買うところを出さない。選ぶ印も上で外してある。
-     手続き中のぶんの「お支払いを続ける」も、決済のページへ移るので出さない。 */
-  if(waInApp())return h+waInAppSaleNote('写真');
   h+=payNoteHTML();
   /* お支払いページへ移ったまま戻っていないぶんがあるときは、新しく買わせず、続けるかやめるかを選んでもらう。
      もう1件作ると、サーバが前の1件を取り消すので、保護者には「何が残っているか」が見えなくなる。 */
@@ -3711,9 +3711,11 @@ function photoPageHTML(){
     +'</div>'
     +'<div class="muted" id="wphBuyM" style="font-size:11.8px;margin-top:8px;line-height:1.75;">'
     /* カード払いのときは、お支払いが済んでからダウンロードできる。お試しはその場で。順番をそのまま書く。 */
-    +(WPAY.card()?'お支払いが完了すると、その場でダウンロードできるようになります。'
+    +(waInApp()?'「購入する」を押すと、ブラウザが開きます。お支払いはブラウザで行います。<br>'
+      +'ブラウザで未来WAにログインしていないときは、ログインをお願いします。お支払いが済むと、アプリでも「受け取る」からダウンロードできます。'
+    :WPAY.card()?'お支払いが完了すると、その場でダウンロードできるようになります。'
                  :'お求めいただくと、その場でダウンロードできるようになります。')
-    +(WPAY.card()?'<br>お支払いはクレジットカードです。カード番号の入力は決済代行会社のページで行い、当社には届きません。':'')
+    +(WPAY.card()&&!waInApp()?'<br>お支払いはクレジットカードです。カード番号の入力は決済代行会社のページで行い、当社には届きません。':'')
     +'</div></div>';
   return h;
 }
@@ -3723,6 +3725,13 @@ function wirePhoto(c){
   try{
     var dp=JSON.parse(sessionStorage.getItem('wa_photo_deep')||'null');
     var ki=document.getElementById('wphKey');
+    /* アプリから来たときは、その行事を開いて、アプリで選んだ写真に印を付けておく */
+    if(dp&&dp.ev&&!WPH.open&&WAPI.online()){
+      sessionStorage.removeItem('wa_photo_deep');
+      WPH.open=dp.ev; WPH.photos=null; WPH.ev=null; WPH.pick={};
+      (dp.pick||[]).forEach(function(id){WPH.pick[id]=true;});
+      render(); wphLoad(); return;
+    }
     if(dp&&ki){
       sessionStorage.removeItem('wa_photo_deep');
       if(dp.key){ki.value=dp.key;var km=document.getElementById('wphKeyM');if(km)km.textContent='チラシの認証キーを入れました。「登録する」を押すと、写真が並びます。';}
@@ -3769,6 +3778,8 @@ function wirePhoto(c){
   if(document.getElementById('wphBuy'))document.getElementById('wphBuy').onclick=function(){
     var ids=Object.keys(WPH.pick).filter(function(k){return WPH.pick[k];});
     if(!ids.length)return;
+    /* アプリでは、ここでは買わずにブラウザへ渡す（waInApp の説明）。window.open はアプリでブラウザを開く */
+    if(waInApp()){ window.open(wphBrowserUrl(WPH.ev.id,ids),'_blank'); return; }
     var yen=parseInt((WPH.ev.prices||{}).data,10)||0;
     if(!confirm(ids.length+'枚を購入します（'+wphYen(ids.length*yen)+'・税込）。\n\n'
       +'お求めいただいた写真は、販売の期間が過ぎたあともダウンロードできます。'
@@ -4082,7 +4093,7 @@ var EN_DICT={
 '📅 出欠・連絡':'📅 Attendance & Notices','💬 園からの個人メッセージ':'💬 Messages from school','📢 園からのおたより・お知らせ':'📢 Newsletters',
 '📷 写真':'📷 Photos','日付':'Date','区分':'Type','欠席':'Absent','送迎時間変更':'Pickup time change','病欠':'Sick','都合欠':'Personal',
 '伝えたいこと（自由記入）':'Message (optional)','この内容を送信する':'Send','🗒 連絡の履歴':'🗒 History','既読':'Read','返信する':'Reply',
-'送信する':'Send','写真のご購入は、アプリではお取り扱いしていません':'Photos cannot be purchased in the app','ダウンロード教材のご購入は、アプリではお取り扱いしていません':'Downloadable materials cannot be purchased in the app','お求めずみのものは、アプリでもダウンロードできます。':'Items you have already purchased can still be downloaded in the app.','登録する':'Register','写真を見る':'View photos','この写真を購入する':'Buy these photos','受け取る':'Download',
+'送信する':'Send','「購入する」を押すと、ブラウザが開きます。お支払いはブラウザで行います。':'Tapping “Buy” opens your browser. Payment is made in the browser.','ブラウザで未来WAにログインしていないときは、ログインをお願いします。お支払いが済むと、アプリでも「受け取る」からダウンロードできます。':'If you are not logged in to Mirai WA in the browser, please log in. Once paid, you can download the photos from “Download” in the app too.','ダウンロード教材のご購入は、アプリではお取り扱いしていません':'Downloadable materials cannot be purchased in the app','お求めずみのものは、アプリでもダウンロードできます。':'Items you have already purchased can still be downloaded in the app.','登録する':'Register','写真を見る':'View photos','この写真を購入する':'Buy these photos','受け取る':'Download',
 'お求めずみ':'Purchased','きょうの様子':'Today’s Updates','✨ きょうの様子':'✨ Today’s Updates','登園':'Drop-off','降園':'Pick-up','お迎え':'Picked up by',
 'まだきょうの様子は届いていません':'No updates yet today','食事':'Meal','午睡':'Nap','排泄':'Toilet','気分':'Mood','できごと':'Moment','けが・体調':'Injury / health',
 '💴 保育料のご請求':'💴 Tuition invoices','お支払い済み':'Paid','お支払いのお願い':'Payment due','お支払期日：':'Due: ',
@@ -10605,8 +10616,12 @@ document.addEventListener('click',function(e){
     var q=new URLSearchParams(location.search);
     if(q.get('photo')===null)return;
     var k=String(q.get('key')||'').replace(/[^0-9-]/g,'').slice(0,12);
-    sessionStorage.setItem('wa_photo_deep',JSON.stringify({key:k}));
-    q.delete('photo');q.delete('key');
+    /* アプリの「購入する」から来たときは、行事（ev）と選んだ写真（pick）も持ってくる（2026-12-14） */
+    var ev=String(q.get('ev')||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,64);
+    var pk=String(q.get('pick')||'').split(',').map(function(v){return v.replace(/[^A-Za-z0-9_-]/g,'').slice(0,64);})
+      .filter(Boolean).slice(0,200);
+    sessionStorage.setItem('wa_photo_deep',JSON.stringify({key:k,ev:ev,pick:pk}));
+    q.delete('photo');q.delete('key');q.delete('ev');q.delete('pick');
     history.replaceState(null,'',location.pathname+(q.toString()?'?'+q.toString():''));
     if(typeof tab!=='undefined')tab='me';
   }catch(e){}
