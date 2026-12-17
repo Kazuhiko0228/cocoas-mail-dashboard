@@ -119,6 +119,11 @@ label{display:block;font-size:13px;font-weight:700;color:var(--tx2);margin:8px 0
 .fixed{font-size:11px;font-weight:700;border-radius:6px;padding:0 6px;margin-left:4px;background:var(--amber-b);color:var(--amber-t)}
 .tmlog{max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px}
 .tmlog div{padding:6px 0;border-bottom:1px solid var(--line2)}.tmlog div:last-child{border:0}
+/* かかる子・かかる集金を選ぶチェック（label の既定は縦並びなので、横に詰めて並べる） */
+.kpick{display:inline-flex;align-items:center;gap:6px;margin:0;padding:5px 12px;border:1px solid var(--line);border-radius:99px;background:#fff;color:var(--tx);font-weight:700;font-size:13px;cursor:pointer}
+.kpick:has(input:checked){background:var(--selbg);border-color:var(--hovline);color:var(--main)}
+.kpicks{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.kgrp{padding:8px 0;border-bottom:1px solid var(--line2)}.kgrp:last-child{border:0}
 .qkstart{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .qkstart .t{flex:1;min-width:220px}
 #qk{position:fixed;inset:0;z-index:100;background:#FBF9FF;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;padding:22px}
@@ -195,7 +200,13 @@ function SET(){var s=S.data.settings;return (s&&typeof s==='object'&&!Array.isAr
 function cfg(){var c=SET().shukin||{};return {items:Array.isArray(c.items)?c.items:[],dueDay:+c.dueDay||27,
   encho:Object.assign({on:false,from:'18:00',step:30,price:200,cap:0},c.encho||{}),
   /* 確かめた振込名義 → ご家庭（入金の確認）。★ここに入れておかないと、集金の種類を保存したときに消える（saveCfg は shukin を丸ごと書く） */
-  payers:(c.payers&&typeof c.payers==='object'&&!Array.isArray(c.payers))?c.payers:{}};}
+  payers:(c.payers&&typeof c.payers==='object'&&!Array.isArray(c.payers))?c.payers:{},
+  /* 振込先を保護者のお支払いページに出すか。★これも cfg() に入れておかないと、集金の種類を保存したときに消えて振込先が保護者から見えなくなる */
+  bankShow:c.bankShow===true};}
+/* 集金の項目がこの子にかかるか（2026-12-18 安田さん「最低限の2点も作って」）。
+   it.kids が無い項目は全員。ある項目は、そこに番号のある子だけ（保育料を年齢で分ける・給食費がかからない子など） */
+function itemFor(it,k){return !Array.isArray(it.kids)||it.kids.indexOf(String(k.id))>-1;}
+function itemWho(it){if(!Array.isArray(it.kids))return '全員';var n=kids().filter(function(k){return itemFor(it,k);}).length;return n+'人';}
 function invAll(){var v=S.data.invoices;return (v&&typeof v==='object'&&!Array.isArray(v))?v:{};}
 function invOf(mk,id){var m=invAll()[mk];return (m&&typeof m==='object'&&!Array.isArray(m)&&Object.prototype.hasOwnProperty.call(m,String(id)))?m[String(id)]:null;}
 /* ごきょうだいの見分け方は本体（index.html famKey・サーバ parent.js familyIds）と同じ：同じメール＋保護者の名字 */
@@ -568,7 +579,7 @@ function billHTML(){
 }
 function newRow(mk,k){
   var c=cfg(),ex=[];
-  c.items.forEach(function(it){if(!it.name||!(+it.price))return;if(it.every==='once'&&it.month!==mk)return;ex.push({name:it.name,qty:1,price:+it.price});});
+  c.items.forEach(function(it){if(!it.name||!(+it.price))return;if(it.every==='once'&&it.month!==mk)return;if(!itemFor(it,k))return;ex.push({name:it.name,qty:1,price:+it.price});});
   if(c.encho.on){var pm=addMonth(mk,-1),e=enchoFor(k.id,pm);
     if(e.amount>0)ex.push({name:'延長保育（'+(+pm.slice(5))+'月・'+e.days.length+'日・'+e.units+'回分）',qty:1,price:e.amount});}
   var last=new Date(Date.UTC(+mk.slice(0,4),+mk.slice(5,7),0)).getUTCDate(),day=Math.min(c.dueDay,last);
@@ -894,8 +905,11 @@ function kidsHTML(){
   var list=kids();
   var h='<div class="row" style="margin-bottom:10px"><p class="muted" style="margin:0;flex:1">同じメールアドレスで、保護者の名字が同じ園児は、ひとつのご家庭（ごきょうだい）としてまとめます。</p><button class="btn pri" id="kAdd">＋ 園児を足す</button></div>';
   if(!list.length)return h+'<div class="card empty">まだいません。「＋ 園児を足す」から入れてください。</div>';
-  h+='<div class="card scroll"><table class="tbl"><thead><tr><th>お子さま</th><th>クラス</th><th>保護者</th><th class="hide-s">メール</th><th></th></tr></thead><tbody>';
-  list.forEach(function(k){h+='<tr><td><b>'+esc(kidName(k))+'</b></td><td>'+esc(k.klass||'')+'</td><td>'+esc(k.name||'')+'</td><td class="hide-s">'+esc(k.email||'')+'</td><td class="r"><button class="btn sm" data-kedit="'+esc(k.id)+'">直す</button></td></tr>';});
+  var its=cfg().items.filter(function(it){return it.every!=='once';});
+  h+='<div class="card scroll"><table class="tbl"><thead><tr><th>お子さま</th><th>クラス</th><th>保護者</th><th class="hide-s">メール</th><th>毎月の集金</th><th></th></tr></thead><tbody>';
+  list.forEach(function(k){var mine=its.filter(function(it){return itemFor(it,k);}),sum=mine.reduce(function(a,it){return a+(+it.price||0);},0);
+    h+='<tr><td><b>'+esc(kidName(k))+'</b></td><td>'+esc(k.klass||'')+'</td><td>'+esc(k.name||'')+'</td><td class="hide-s">'+esc(k.email||'')+'</td>'
+      +'<td><span class="num">'+yen(sum)+'</span><div class="how">'+esc(mine.map(function(it){return it.name;}).join('・')||'なし')+'</div></td><td class="r"><button class="btn sm" data-kedit="'+esc(k.id)+'">直す</button></td></tr>';});
   h+='</tbody></table></div>'
     +'<div class="card"><h3>保護者にお支払いページを案内する</h3><p class="muted">メールアドレスの入っているご家庭に、パスワードを決めるリンクを送ります（7日間有効）。決めたメールとパスワードで、お支払いページ（pay-home.html）に入れます。</p>'
     +'<button class="btn" id="kInv">まだのご家庭に案内を送る</button><div id="kInvMsg" class="muted" style="margin-top:8px"></div></div>';
@@ -908,18 +922,31 @@ function kidModal(k){
     +'<div><label for="kk">クラス</label><input id="kk" value="'+esc(k.klass||'')+'" placeholder="ひよこ" style="width:100%"></div>'
     +'<div><label for="kn">保護者の名前</label><input id="kn" value="'+esc(k.name||'')+'" placeholder="山田 花子" style="width:100%"></div>'
     +'<div><label for="ke">保護者のメール</label><input id="ke" type="email" value="'+esc(k.email||'')+'" style="width:100%"></div></div>'
+    +(cfg().items.length?'<div style="margin-top:12px;font-weight:700;font-size:13px">この子にかかる集金</div><div class="kpicks">'+cfg().items.map(function(it){return '<label class="kpick"><input type="checkbox" data-kit="'+esc(it.id)+'"'+(isNew?(Array.isArray(it.kids)?'':' checked'):(itemFor(it,k)?' checked':''))+'> '+esc(it.name)+' '+yen(it.price)+(it.every==='once'?'（'+(+String(it.month||'').slice(5,7))+'月だけ）':'')+'</label>';}).join('')+'</div>':'')
     +'<div class="row" style="margin-top:14px">'+(isNew?'':'<button class="btn" id="kw">退園にする</button>')+'<span class="sp"></span><button class="btn" id="kx">やめる</button><button class="btn pri" id="ks">保存</button></div>');
   m.querySelector('#kx').onclick=function(){m.remove();};
-  function put(mut){
+  function put(mut,after){
+    var id=k.id;
     load().then(function(){var list=contacts().slice();
-      if(isNew){var mx=0;list.forEach(function(c){if(+c.id>mx)mx=+c.id;});var nk={id:mx+1,kind:'enrolled'};mut(nk);list.push(nk);}
+      if(isNew){var mx=0;list.forEach(function(c){if(+c.id>mx)mx=+c.id;});var nk={id:mx+1,kind:'enrolled'};id=nk.id;mut(nk);list.push(nk);}
       else list=list.map(function(c){if(String(c.id)!==String(k.id))return c;var x=Object.assign({},c);mut(x);return x;});
-      return save('contacts',list);}).then(function(){m.remove();toast('保存しました');render();}).catch(function(e){alert(e.message);});}
+      return save('contacts',list);}).then(function(){return after?after(String(id)):null;}).then(function(){m.remove();toast('保存しました');render();}).catch(function(e){alert(e.message);});}
+  /* この子にかかる集金のチェックを、項目の kids に写す。全員の項目を外したら、ほかの在園の子を並べた「選んだ子だけ」に変える */
+  function putItems(id){
+    var want={};[].forEach.call(m.querySelectorAll('[data-kit]'),function(x){want[x.getAttribute('data-kit')]=x.checked;});
+    if(!Object.keys(want).length)return null;
+    return load().then(function(){var c=cfg(),changed=false;
+      c.items.forEach(function(it){if(!Object.prototype.hasOwnProperty.call(want,it.id))return;var has=itemFor(it,{id:id});
+        if(want[it.id]===has)return;changed=true;
+        if(want[it.id])it.kids.push(id);
+        else it.kids=(Array.isArray(it.kids)?it.kids:kids().map(function(x){return String(x.id);})).filter(function(x){return x!==id;});});
+      return changed?saveCfg(c):null;});
+  }
   m.querySelector('#ks').onclick=function(){
     var v={child:m.querySelector('#kc').value.trim(),klass:m.querySelector('#kk').value.trim(),name:m.querySelector('#kn').value.trim(),email:m.querySelector('#ke').value.trim()};
     if(!v.child||!v.name){alert('お子さまと保護者の名前を入れてください。');return;}
     if(v.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)){alert('メールアドレスの形が正しくありません。');return;}
-    put(function(x){x.child=v.child;x.klass=v.klass;x.name=v.name;x.email=v.email;});};
+    put(function(x){x.child=v.child;x.klass=v.klass;x.name=v.name;x.email=v.email;},putItems);};
   var w=m.querySelector('#kw');if(w)w.onclick=function(){if(!confirm(kidName(k)+' さんを退園にします。これまでの請求は残ります。よろしいですか？'))return;put(function(x){x.kind='withdrawn';});};
 }
 function wireKids(){
@@ -935,15 +962,18 @@ function wireKids(){
 function itemsHTML(){
   var c=cfg();
   var h='<p class="muted" style="margin-top:0">毎月の請求を作るときに入る項目です。「今月だけ」は、その月の請求にだけ入ります（遠足代・教材費など）。金額は請求を作ったあとでも1件ずつ直せます。</p>'
-    +'<div class="card scroll"><table class="tbl"><thead><tr><th>項目</th><th class="r">金額</th><th>いつ</th><th></th></tr></thead><tbody>';
-  if(!c.items.length)h+='<tr><td colspan="4" class="empty">まだありません</td></tr>';
-  c.items.forEach(function(it,i){h+='<tr><td>'+esc(it.name)+'</td><td class="r num">'+yen(it.price)+'</td><td>'+(it.every==='once'?mLabel(it.month||'')+'だけ':'毎月')+'</td><td class="r"><button class="btn sm" data-idel="'+i+'">消す</button></td></tr>';});
+    +'<div class="card scroll"><table class="tbl"><thead><tr><th>項目</th><th class="r">金額</th><th>いつ</th><th>かかる子</th><th></th></tr></thead><tbody>';
+  if(!c.items.length)h+='<tr><td colspan="5" class="empty">まだありません</td></tr>';
+  c.items.forEach(function(it,i){h+='<tr><td>'+esc(it.name)+'</td><td class="r num">'+yen(it.price)+'</td><td>'+(it.every==='once'?mLabel(it.month||'')+'だけ':'毎月')+'</td>'
+    +'<td>'+(Array.isArray(it.kids)?'<span class="pill p-一部入金">'+esc(itemWho(it))+'</span>':'<span class="muted">全員</span>')+'</td>'
+    +'<td class="r" style="white-space:nowrap"><button class="btn sm" data-ito="'+i+'">かかる子を選ぶ</button> <button class="btn sm" data-idel="'+i+'">消す</button></td></tr>';});
   h+='</tbody></table></div><div class="card"><h3>項目を足す</h3><div class="grid2">'
     +'<div><label for="in">項目の名前</label><input id="in" placeholder="例：保育料・給食費・遠足代" style="width:100%"></div>'
     +'<div><label for="ip">金額（円）</label><input id="ip" type="number" min="1" style="width:100%"></div>'
     +'<div><label for="ie">いつ</label><select id="ie" style="width:100%"><option value="month">毎月</option><option value="once">この月だけ</option></select></div>'
     +'<div id="imw" hidden><label for="im">どの月</label><input id="im" type="month" value="'+S.month+'" style="width:100%"></div></div>'
-    +'<button class="btn pri" id="iadd2" style="margin-top:10px">足す</button></div>'
+    +'<button class="btn pri" id="iadd2" style="margin-top:10px">足す</button><p class="muted" style="margin:6px 0 0">足した項目は全員にかかります。年齢で保育料が違う・給食費がかからない子がいるときは「かかる子を選ぶ」で分けてください。</p></div>'
+    +bankCardHTML()
     +'<div class="card"><h3>支払期日</h3><div class="row"><label for="dd" style="margin:0">請求する月の</label><input id="dd" type="number" min="1" max="31" value="'+c.dueDay+'" style="width:80px"><span>日</span><button class="btn" id="dds">保存</button></div>'
     +'<p class="muted" style="margin:6px 0 0">カードを登録したご家庭は、この日に自動で引き落とされます。</p></div>';
   return h;
@@ -956,7 +986,63 @@ function wireItems(){
     var it={id:'i'+Date.now(),name:n,price:p,every:e};if(e==='once')it.month=$('#im').value||S.month;
     c.items.push(it);saveCfg(c).then(function(){toast('足しました');render();}).catch(function(e2){alert(e2.message);});};
   document.querySelectorAll('[data-idel]').forEach(function(b){b.onclick=function(){c.items.splice(+b.getAttribute('data-idel'),1);saveCfg(c).then(function(){toast('消しました');render();}).catch(function(e){alert(e.message);});};});
+  document.querySelectorAll('[data-ito]').forEach(function(b){b.onclick=function(){itemToModal(+b.getAttribute('data-ito'));};});
+  wireBankCard();
   $('#dds').onclick=function(){var d=Math.round(+$('#dd').value||0);if(d<1||d>31){alert('1〜31で入れてください。');return;}c.dueDay=d;saveCfg(c).then(function(){toast('保存しました');render();}).catch(function(e){alert(e.message);});};
+}
+
+/* かかる子を選ぶ窓。クラスごとに並べ、クラスをまとめて選べる */
+function itemToModal(i){
+  var c=cfg(),it=c.items[i];if(!it)return;
+  var list=kids(),on={},all=!Array.isArray(it.kids),byK={},order=[];
+  list.forEach(function(k){on[String(k.id)]=itemFor(it,k);var kl=k.klass||'クラスなし';if(!byK[kl]){byK[kl]=[];order.push(kl);}byK[kl].push(k);});
+  var m=modal('<h3>'+esc(it.name)+'　かかる子</h3><div class="muted">'+yen(it.price)+'・'+(it.every==='once'?mLabel(it.month||'')+'だけ':'毎月')+'。これから作る請求に効きます（作った請求は「明細」で直せます）。</div>'
+    +'<div class="row" style="margin-top:10px"><label style="margin:0;display:flex;gap:6px;align-items:center"><input type="radio" name="ito" value="all"'+(all?' checked':'')+'>全員（あとから入園した子にもかかる）</label>'
+    +'<label style="margin:0;display:flex;gap:6px;align-items:center"><input type="radio" name="ito" value="pick"'+(all?'':' checked')+'>選んだ子だけ</label></div>'
+    +'<div id="itoL" style="margin-top:8px;max-height:52vh;overflow:auto"></div>'
+    +'<div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn" id="itox">やめる</button><button class="btn pri" id="itos">保存</button></div>');
+  function draw(){
+    var pick=m.querySelector('input[name=ito]:checked').value==='pick';
+    m.querySelector('#itoL').innerHTML=pick?order.map(function(kl){return '<div class="kgrp"><div class="row"><b>'+esc(kl)+'</b><button class="btn sm" data-kl="'+esc(kl)+'">このクラスをまとめて</button></div><div class="kpicks">'
+      +byK[kl].map(function(k){return '<label class="kpick"><input type="checkbox" data-ik="'+esc(k.id)+'"'+(on[String(k.id)]?' checked':'')+'> '+esc(kidName(k))+'</label>';}).join('')+'</div></div>';}).join('')
+      :'<span class="muted">在園の '+list.length+' 人全員にかかります。</span>';
+    [].forEach.call(m.querySelectorAll('[data-ik]'),function(x){x.onchange=function(){on[x.getAttribute('data-ik')]=x.checked;};});
+    [].forEach.call(m.querySelectorAll('[data-kl]'),function(b){b.onclick=function(){var g=byK[b.getAttribute('data-kl')],v=!g.every(function(k){return on[String(k.id)];});g.forEach(function(k){on[String(k.id)]=v;});draw();};});
+  }
+  [].forEach.call(m.querySelectorAll('input[name=ito]'),function(r){r.onchange=draw;});draw();
+  m.querySelector('#itox').onclick=function(){m.remove();};
+  m.querySelector('#itos').onclick=function(){
+    var pick=m.querySelector('input[name=ito]:checked').value==='pick',ids=Object.keys(on).filter(function(id){return on[id];});
+    if(pick&&!ids.length){alert('1人も選ばれていません。');return;}
+    var c2=cfg(),t=c2.items.filter(function(x){return x.id===it.id;})[0];if(!t){m.remove();return;}
+    /* ★退園した子の番号は残す（その子の過去の請求を作り直すときに困らないように）。選び直すのは在園の子だけ */
+    if(pick){var keep=Array.isArray(t.kids)?t.kids.filter(function(id){return !list.some(function(k){return String(k.id)===id;});}):[];t.kids=keep.concat(ids);}else delete t.kids;
+    saveCfg(c2).then(function(){m.remove();toast('保存しました');render();}).catch(function(e){alert(e.message);});};
+}
+
+/* 振込先（2026-12-18 安田さん「最低限の2点も作って」）。鍵は本体 Miralink の設定と同じ（bankName・bankBranch・bankType・bankNo・bankHolder）。
+   本体に上がった園でも、請求書の振込先にそのまま使える。保護者のページに出すのは bankShow のときだけ（サーバ parent.js も同じ線） */
+function bankCardHTML(){
+  var t=SET(),c=cfg();
+  return '<div class="card"><h3>振込先</h3><p class="muted" style="margin-top:0">現金・振込で払うご家庭に、保護者のお支払いページで見せる口座です。</p><div class="grid2">'
+    +'<div><label for="bn">銀行名</label><input id="bn" value="'+esc(t.bankName||'')+'" placeholder="例：みらい銀行" style="width:100%"></div>'
+    +'<div><label for="bb">支店名</label><input id="bb" value="'+esc(t.bankBranch||'')+'" placeholder="例：本店営業部" style="width:100%"></div>'
+    +'<div><label for="bt">種類</label><select id="bt" style="width:100%"><option'+(t.bankType==='当座'?'':' selected')+'>普通</option><option'+(t.bankType==='当座'?' selected':'')+'>当座</option></select></div>'
+    +'<div><label for="bno">口座番号</label><input id="bno" inputmode="numeric" maxlength="8" value="'+esc(t.bankNo||'')+'" placeholder="7けた" style="width:100%"></div>'
+    +'<div><label for="bh">口座名義（カナ）</label><input id="bh" value="'+esc(t.bankHolder||'')+'" placeholder="例：シャ）ミライ" style="width:100%"></div></div>'
+    +'<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="bsh"'+(c.bankShow?' checked':'')+'>保護者のお支払いページに振込先を出す</label>'
+    +'<button class="btn" id="bsave" style="margin-top:10px">振込先を保存</button></div>';
+}
+function wireBankCard(){
+  var b=$('#bsave');if(!b)return;
+  b.onclick=function(){
+    var v={bankName:$('#bn').value.trim(),bankBranch:$('#bb').value.trim(),bankType:$('#bt').value,bankNo:$('#bno').value.replace(/\D/g,''),bankHolder:kanaClean($('#bh').value)},show=$('#bsh').checked;
+    if(v.bankNo&&(v.bankNo.length<6||v.bankNo.length>8)){alert('口座番号は6〜8けたの数字で入れてください。');return;}
+    if(show&&!(v.bankName&&v.bankBranch&&v.bankNo&&v.bankHolder)){alert('保護者に出すときは、銀行名・支店名・口座番号・口座名義をすべて入れてください。');return;}
+    b.disabled=true;
+    load().then(function(){var s2=SET();Object.keys(v).forEach(function(k){s2[k]=v[k];});
+      var sh=s2.shukin&&typeof s2.shukin==='object'?s2.shukin:{};sh.bankShow=show;s2.shukin=sh;return save('settings',s2);})
+      .then(function(){toast('保存しました');render();},function(e){b.disabled=false;alert(e.message);});};
 }
 
 /* 延長保育 */
