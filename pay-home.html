@@ -198,13 +198,16 @@ function failedHTML(){var h='';
   ((S.tui&&S.tui.payments)||[]).filter(function(p){return p.status==='失敗';}).forEach(function(p){
     h+='<div class="alert ng"><b>'+esc(mLabel(p.month))+' '+yen(p.amount)+' のお支払いができませんでした。</b><br>'+esc(p.error||'')+'<div style="margin-top:8px"><button class="btn sm" data-again="'+p.id+'">カードで払い直す</button></div></div>';});
   return h;}
-function billRowHTML(b){var r=b.r,p=payFor(b.mk,b.cid),st;
+/* 園が振込・現金で一部を受け取った分（paidPart・2026-12-18）を引いた残り */
+function partSum(r){return (Array.isArray(r&&r.paidPart)?r.paidPart:[]).reduce(function(a,x){return a+(+x.amt||0);},0);}
+function leftOf(r){return r.status==='送付済'?Math.max(0,(+r.total||0)-partSum(r)):0;}
+function billRowHTML(b){var r=b.r,p=payFor(b.mk,b.cid),st,pt=r.status==='送付済'?partSum(r):0;
   if(r.status==='入金済')st='<span class="pill ok">お支払い済み</span>';
   else if(p&&p.status==='処理中')st='<span class="pill wait">お支払い中</span>';
   else if(p&&p.status==='失敗')st='<span class="pill ng">できませんでした</span>';
   else st='<span class="pill wait">期日 '+esc(md(r.due))+'</span>';
   var L=linesOf(r);
-  return '<div class="bill"><div class="hd"><b>'+esc(mLabel(b.mk))+'</b><span class="muted">'+esc(kidName(b.cid))+'</span><span class="amt num">'+yen(r.total)+'</span></div><div>'+st
+  return '<div class="bill"><div class="hd"><b>'+esc(mLabel(b.mk))+'</b><span class="muted">'+esc(kidName(b.cid))+'</span><span class="amt num">'+yen(pt?leftOf(r):r.total)+'</span></div><div>'+st+(pt?' <span class="muted">'+yen(r.total)+' のうち '+yen(pt)+' は園で受け取りずみ</span>':'')
     +(r.status==='入金済'&&r.payMethod?' <span class="muted">'+esc(r.payMethod)+'</span>':'')+'</div>'
     +(L.length?'<details><summary>明細を見る</summary><table>'+L.map(function(x){return '<tr><td>'+esc(x.name)+(x.qty>1?' ×'+x.qty:'')+'</td><td class="r num">'+yen(x.amount)+'</td></tr>';}).join('')+'</table></details>':'')+'</div>';}
 function cardBoxHTML(){var tui=S.tui||{},h='<div class="card">'+secH('sec-p','card','お支払いのカード');
@@ -216,7 +219,8 @@ function cardBoxHTML(){var tui=S.tui||{},h='<div class="card">'+secH('sec-p','ca
 function homeHTML(){
   var t=(S.me&&S.me.tenant)||{},tui=S.tui||{},list=bills(),tab=S.tab||'home';
   var unpaid=list.filter(function(b){return b.r.status==='送付済';});
-  var sum=unpaid.reduce(function(a,b){return a+(+b.r.total||0);},0);
+  /* ★一部を受け取りずみの請求は残りだけを数える。以前は total を足していたので、払った分まで「まだ」に出ていた */
+  var sum=unpaid.reduce(function(a,b){return a+leftOf(b.r);},0);
   var h='<div class="topbar"><span class="mark">Miralink <b>Pay</b><i>（仮）</i></span><div class="sch">'+esc(t.name||'')+'<br><span style="font-weight:500">園へのお支払い</span></div></div><div class="body">';
   if(S.msg)h+='<div class="alert '+S.msg.k+'" role="status">'+esc(S.msg.t)+'</div>';
   if(tui.practice)h+='<div class="alert wait">いまはお試しの状態です。カードの登録とお支払いは、実際には行われません。</div>';
