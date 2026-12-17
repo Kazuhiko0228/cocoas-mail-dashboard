@@ -1176,6 +1176,33 @@ function tile(k,v,u,n){
 }
 
 /* ── 園の一覧 ───────────────────────── */
+/* ══ 使うサービス（2026-12-17 安田さんのご依頼「運営画面でトグルかなんかでサービスの変更」）══
+   Miralink（園務すべて）と Miralink Pay（仮・集金だけ）を切り替える。
+   園の入れ物（園児・請求・登降園）は同じなので、切り替えてもデータは消えない。変わるのは、園と保護者が開く画面だけ。
+   変えられるのは owner だけ（サーバの線。cs・経理には押しても断られるので、ボタンを出さない） */
+var PRODUCT_LABEL={miralink:'Miralink',pay:'Miralink Pay（仮）'};
+function productCardHTML(d){
+  var cur=(d.contract&&d.contract.product)||'miralink',own=myRole()==='owner';
+  function b(k,sub){var on=cur===k;
+    return '<button class="btn sm'+(on?'':' sec')+'" data-prod="'+k+'" aria-pressed="'+(on?'true':'false')+'"'+(on?' data-on="1"':'')+(own||on?'':' disabled')+' style="min-width:190px;'+(on?'cursor:default;':'')+'text-align:left;line-height:1.5;">'
+      +(on?'● ':'○ ')+PRODUCT_LABEL[k]+'<br><span style="font-size:11px;font-weight:500;opacity:.85;">'+sub+'</span></button>';}
+  return '<div class="card"><h3>使うサービス</h3>'
+    +'<div class="row">'+b('miralink','園務すべて・保護者は未来WA')+b('pay','集金だけ・保護者はお支払いのページ')+'<span class="msg" id="prodMsg"></span></div>'
+    +'<div style="font-size:11.5px;color:var(--mute);margin-top:8px;line-height:1.7;">'
+    +'切り替えても、園児・請求・登降園などのデータはそのまま残ります。変わるのは、園と保護者がログインしたときに開く画面です。'
+    +(own?'':'<br>切り替えられるのはオーナーだけです。')+'</div></div>';
+}
+function productWire(){
+  [].forEach.call(document.querySelectorAll('[data-prod]'),function(b){b.onclick=function(){
+    if(b.getAttribute('data-on'))return;   /* いまのサービスを押しても何もしない */
+    var k=b.getAttribute('data-prod');
+    if(!confirm('この園のサービスを「'+PRODUCT_LABEL[k]+'」に切り替えます。\n園と保護者が次にログインしたときから、開く画面が変わります。よろしいですか？'))return;
+    say('prodMsg','切り替え中…',true);
+    API.call('POST','/admin/tenants/'+openId+'/product',{product:k})
+      .then(function(){if(DATA.one&&DATA.one.contract)DATA.one.contract.product=k;render();})
+      .catch(function(e){say('prodMsg',e.message);});
+  };});
+}
 function tenantsHTML(){
   var t=DATA.tenants;
   if(!t)return '<div class="empty">読み込んでいます…</div>';
@@ -1191,7 +1218,7 @@ function tenantsHTML(){
       +t.map(function(x){
         var q=x.quote||{},c=x.cancel||{};
         return '<tr data-t="'+x.id+'">'
-          +'<td><b>'+esc(x.name)+'</b><div style="font-size:11px;color:var(--mute);">'+esc(x.code)+'</div></td>'
+          +'<td><b>'+esc(x.name)+'</b>'+(x.product==='pay'?' <span class="tag" style="background:#E6F1FB;color:#123E6B;">Pay（仮）</span>':'')+'<div style="font-size:11px;color:var(--mute);">'+esc(x.code)+'</div></td>'
           +'<td>'+statusPill(x.status)+'</td>'
           +'<td>'+optsTag(x.contract||x)+(x.lump&&LUMP_FALLBACK[x.lump]?'<div style="font-size:10.5px;color:var(--warn);margin-top:3px;">一括払い</div>':'')+(q.inCampaign?'<div style="font-size:10.5px;color:var(--accent);margin-top:3px;">キャンペーン中</div>':'')+'</td>'
           +'<td class="r num">'+x.seats+'</td>'
@@ -1283,6 +1310,7 @@ function tenantHTML(){
      タブに分け、危険な操作は「概要」のいちばん下の赤枠へ（2026-10-08 段1）。ボタンの id は前のまま */
   var P={};
   P.overview=obCardHTML()
+    +productCardHTML(d)
     +'<div class="tiles">'
     +tile('在籍園児',d.seats,'名','いまの帳簿から')
     +tile('当月の請求（税別）',yen(q.total),'',q.inCampaign?'キャンペーン適用中':'通常料金')
@@ -4906,6 +4934,7 @@ function wire(){
       .catch(function(e){say('ua_m',e.message);});
   };
 
+  productWire();
   /* 園名を直す。名前だけを送り、園コードには触れない。 */
   if($('tn_nsave'))$('tn_nsave').onclick=function(){
     var nm=$('tn_nm')?String($('tn_nm').value||'').trim():'';

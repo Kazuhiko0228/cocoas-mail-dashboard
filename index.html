@@ -41528,6 +41528,13 @@ function serverLogin(pickTenantId){
   var body={loginId:id,password:pw};if(pickTenantId)body.tenantId=pickTenantId;
   API.call('POST','/auth/login',body)
     .then(function(j){
+      /* 集金だけの園（Miralink Pay（仮）・2026-12-17）は、園務の画面ではなく集金の画面（pay.html）を開く。
+         この端末の園の記録には何も書かないうちに移る（前の園の記録を消したり送ったりしない） */
+      if(j&&j.tenant&&j.tenant.product==='pay'){
+        try{sessionStorage.setItem('mpay_t',j.token);sessionStorage.setItem('mpay_me',JSON.stringify({user:j.user,tenant:j.tenant}));
+          var pb=API.base();if(/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(pb))sessionStorage.setItem('mpay_api',pb);}catch(e){}
+        location.href='pay.html';return;
+      }
       /* ★この端末に、前にログインした別の園の記録が残っていた（2026-11-12 安田さん「今登録した園なのに園児の情報が入っている」）。
          読み込みは園の記録にある項目しか書き替えないので、新しい園（まだ何も無い）では前の園の園児・連絡ボードがそのまま出ていた。
          そのまま何か保存すると、前の園の記録が新しい園へ送られるところだった。ログインした園が前と違えば、先に消す */

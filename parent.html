@@ -10190,6 +10190,12 @@ function waServerLogin(email,pw,cb,pickTenantId){
   var body={email:String(email||'').trim().toLowerCase(),password:pw};if(pickTenantId)body.tenantId=pickTenantId;
   WAPI.call('POST','/parent/login',body)
     .then(function(j){
+      /* 集金だけの園（Miralink Pay（仮）・2026-12-17）のご家庭は、未来WA ではなくお支払いのページ（pay-home.html）を開く。
+         この端末の未来WA の控えには何も書かないうちに移る */
+      if(j&&j.tenant&&j.tenant.product==='pay'){
+        try{sessionStorage.setItem('mpayp_t',j.token);sessionStorage.setItem('mpayp_me',JSON.stringify({parent:j.parent,tenant:j.tenant}));}catch(e){}
+        location.href='pay-home.html';return;
+      }
       WAPI.setToken(j.token);
       try{if(j.tenant&&j.tenant.code)WAPI.setTenant(j.tenant.code);}catch(e){}
       /* ★サーバの mustChange を読んでいなかった（waPwMustHTML の説明を参照） */
