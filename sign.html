@@ -61,6 +61,19 @@ h2{font-size:16px;font-weight:700;margin-bottom:8px}
 .doc .end{text-align:center;color:var(--muted);font-size:12px;margin-top:16px}
 .doc .sig{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0}
 .doc .sig img{width:54px;height:54px;display:block}
+.doc .ttl{text-align:center;font-size:17px;font-weight:700;letter-spacing:.12em;margin:4px 0 14px}
+.doc .lead{text-indent:1em}
+.doc .art{font-size:14px;margin:16px 0 4px}
+.doc .kou{padding-left:1.2em;text-indent:-1.2em;margin:0 0 4px}
+.doc .kou .n{display:inline-block;width:1.2em;text-indent:0}
+.doc .go{padding-left:3.2em;text-indent:-2.2em;margin:0 0 3px}
+.doc table.t{width:100%;border-collapse:collapse;margin:4px 0 12px;font-size:12.5px}
+.doc table.t th,.doc table.t td{border:1px solid #B9BCC4;padding:5px 7px;text-align:left;vertical-align:top}
+.doc table.t th,.doc table.t td.bg{background:#F2F2F4;font-weight:normal}
+.doc table.t td.mk{width:2.2em;text-align:center}
+.doc .date{text-align:right;margin:18px 0 8px}
+.doc .sigs{margin-left:auto;max-width:360px}
+.doc .sigs .sig{justify-content:space-between}
 .doc .sig .ph{width:54px;height:54px;border:1px dashed #D9A9AB;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;color:#B0575B;text-align:center;line-height:1.3}
 .form h3{font-size:14px;margin:18px 0 8px}
 .form h3:first-child{margin-top:0}
@@ -176,29 +189,45 @@ h2{font-size:16px;font-weight:700;margin-bottom:8px}
   /* 契約書の本文を、締結済みPDFと同じ順に並べる（宛名・会社・前文・表・お申込みの内容・条・料金表・選ぶ欄・付記・記名と押印）。
      サーバ（agree.js の docLines と buildPdf の記名）と同じ並びです。片方だけ変えると、読んだものとPDFの順が食い違う */
   function bodyHTML(b){
+    /* ★2026-12-17 契約書らしい体裁に（安田さん）。PDF（agree.js buildPdf）と同じ並び：表題（中央）・前文・表・お申込みの内容（罫線の表）・
+       条（第1項は番号なし、第2項から「２」「３」・号は1行ずつ）・付記・日付と記名押印・別表。中身は変えない */
     var h='';
     function P(t,cls){h+='<p'+(cls?' class="'+cls+'"':'')+'>'+esc(t)+'</p>';}
-    function H(t){h+='<h4>'+esc(t)+'</h4>';}
+    function H(t,cls){h+='<h4'+(cls?' class="'+cls+'"':'')+'>'+esc(t)+'</h4>';}
+    function ZEN(n){return String(n).replace(/[0-9]/g,function(d){return String.fromCharCode(d.charCodeAt(0)+0xFEE0);});}
+    function KOU(x,j){
+      var parts=String(x).replace(/(。|　)(?=（\d+）)/g,'$1\u0001').split('\u0001').map(function(t){return t.replace(/　$/,'');});
+      h+='<p class="kou"><span class="n">'+(j?ZEN(j+1):'')+'</span>'+esc(parts[0])+'</p>';
+      parts.slice(1).forEach(function(g){h+='<p class="go">'+esc(g)+'</p>';});
+    }
+    function TBL(rows){h+='<table class="t"><tbody>'+rows.join('')+'</tbody></table>';}
+    if(b.title)h+='<div class="ttl">'+esc(b.title)+'</div>';
     if(b.to)P(b.to);
-    if(b.company&&b.company.name)P(b.company.name+(b.company.regNo?'（登録番号 '+b.company.regNo+'）':''),'s');
-    if(b.lead)P(b.lead);
-    if(b.intro)P(b.intro);
-    (b.info||[]).forEach(function(x){P(x[0]+'：'+x[1]);});
-    /* お申込みの内容（チェック欄・2026-12-17）。■＝申し込む □＝申し込まない。agree.js の docLines と同じ並び */
-    (b.menu||[]).forEach(function(m){H(m.h);(m.items||[]).forEach(function(x){P((x.on===true?'■ ':x.on===false?'□ ':'')+x.t);});});
-    (b.tables||[]).forEach(function(tb){H(tb.h);(tb.rows||[]).forEach(function(r){P(r.label+'　'+r.yen);});
-      if(tb.total)P('合計（税別）'+tb.total.net+'　消費税 '+tb.total.tax+'　税込 '+tb.total.gross);});
-    (b.arts||[]).forEach(function(a,i){H('第'+(i+1)+'条（'+a.h+'）');(a.b||[]).forEach(function(x,j){P(((a.b.length>1)?(j+1)+'. ':'')+x);});});
-    if(b.plans&&b.plans.length){H('料金表');b.plans.forEach(function(x){P(x.plan+'　'+x.monthly+(x.seat?'　'+x.seat:''));});}
+    if(b.tables&&b.company&&b.company.name)P(b.company.name+(b.company.regNo?'（登録番号 '+b.company.regNo+'）':''),'s');
+    if(b.lead)P(b.lead,'lead');
+    if(b.intro)P(b.intro,'lead');
+    if(b.info&&b.info.length)TBL(b.info.map(function(x){return '<tr><td class="bg" style="width:32%">'+esc(x[0])+'</td><td>'+esc(x[1])+'</td></tr>';}));
+    (b.menu||[]).forEach(function(m){H(m.h);
+      TBL((m.items||[]).map(function(x){var g=x.on==null?' class="bg"':'';
+        return '<tr><td class="mk'+(x.on==null?' bg':'')+'">'+(x.on===true?'■':x.on===false?'□':'')+'</td><td'+g+'>'+esc(x.t)+'</td></tr>';}));});
+    (b.tables||[]).forEach(function(tb){H(tb.h);
+      var rows=(tb.rows||[]).map(function(r){return '<tr><td>'+esc(r.label)+'</td><td style="text-align:right">'+esc(r.yen)+'</td></tr>';});
+      if(tb.total)rows.push('<tr><td class="bg">小計（税別）</td><td class="bg" style="text-align:right">'+esc(tb.total.net)+'</td></tr>',
+        '<tr><td class="bg">消費税</td><td class="bg" style="text-align:right">'+esc(tb.total.tax)+'</td></tr>',
+        '<tr><td class="bg"><b>ご請求額（税込）</b></td><td class="bg" style="text-align:right"><b>'+esc(tb.total.gross)+'</b></td></tr>');
+      TBL(rows);});
+    (b.arts||[]).forEach(function(a,i){H('第'+(i+1)+'条（'+a.h+'）','art');(a.b||[]).forEach(KOU);});
     /* ★以前は掲載同意書の項目を「選ぶ欄」にしていた。2026-11-29 安田さんのご判断で選ぶ欄をなくし、一覧の文として出す */
     (b.checks||[]).forEach(function(c){H(c.h);(c.items||[]).forEach(function(x){P('□ '+x);});});
     (b.tail||[]).forEach(function(a){H(a.h);(a.b||[]).forEach(function(x){P(x);});});
     /* 記名と押印。甲（合同会社Vista）の印はあらかじめ押してある。乙の欄は、同意すると法人名と印が入る（2026-11-29） */
     var co=company(),coName=(b.company&&b.company.name)||co.name||'';
-    H('記名・押印');
-    h+='<div class="sig"><span>甲　'+esc(coName)+(coName===co.name&&co.rep?'　'+esc(co.rep):'')+'</span>'
+    h+='<p class="date">　　　　年　　月　　日</p><div class="sigs">';
+    h+='<div class="sig"><span><b>甲</b>　'+esc(coName)+(coName===co.name&&co.rep?'<br>　　'+esc(co.rep):'')+'</span>'
       +(coName===co.name&&co.seal?'<img src="'+esc(co.seal)+'" alt="甲の印">':'')+'</div>';
-    h+='<div class="sig"><span>乙　'+esc(party().corp||schoolName())+'</span><span class="ph">同意すると<br>ここに印</span></div>';
+    h+='<div class="sig"><span><b>乙</b>　'+esc(party().corp||schoolName())+'</span><span class="ph">同意すると<br>ここに印</span></div></div>';
+    if(b.plans&&b.plans.length){H('別表　料金（園1施設あたり・税別）','art');
+      TBL(['<tr><th>項目</th><th>料金</th><th>備考</th></tr>'].concat(b.plans.map(function(x){return '<tr><td>'+esc(x.plan)+'</td><td>'+esc(x.monthly)+'</td><td>'+esc(x.seat||'')+'</td></tr>';})));}
     return h+'<div class="end">― ここまで ―</div>';
   }
 

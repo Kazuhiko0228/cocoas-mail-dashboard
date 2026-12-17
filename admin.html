@@ -3970,8 +3970,13 @@ function tuitionHTML(){
    金額はサーバで差し込み済みなので、ここでは計算しない。 */
 function docArt(a, no){
   var h='<h2>第'+no+'条（'+esc(a.h)+'）</h2>';
-  if(a.b.length===1) h+='<p>'+esc(a.b[0])+'</p>';
-  else h+='<ol>'+a.b.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ol>';
+  /* ★2026-12-17 締結の PDF・sign.html と同じ書き方に（安田さん「契約書ぽく」）。第1項は番号なし、第2項から「２」「３」・号は1行ずつ */
+  a.b.forEach(function(x,j){
+    var parts=String(x).replace(/(。|　)(?=（\d+）)/g,'$1\u0001').split('\u0001').map(function(t){return t.replace(/　$/,'');});
+    h+='<p style="padding-left:1.2em;text-indent:-1.2em;margin:0 0 4px;"><span style="display:inline-block;width:1.2em;text-indent:0;">'
+      +(j?String(j+1).replace(/[0-9]/g,function(d){return String.fromCharCode(d.charCodeAt(0)+0xFEE0);}):'')+'</span>'+esc(parts[0])+'</p>';
+    parts.slice(1).forEach(function(g){h+='<p style="padding-left:3.2em;text-indent:-2.2em;margin:0 0 3px;">'+esc(g)+'</p>';});
+  });
   if(a.note) h+='<div class="note">【要確認】'+esc(a.note)+'</div>';
   return h;
 }
