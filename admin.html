@@ -1406,12 +1406,13 @@ function tenantHTML(){
     +'<div class="grid3">'
     /* ★割引は「何％引き」で入れる（2026-10-09）。それまでは「払う割合」（0.5＝半額）を入れる欄で、
        30％引きのつもりで 0.3 を入れると 70％引きになった。保存するときに払う割合へ直す */
-    +'<div class="f"><label>割引する月数（なしは 0）</label><input id="c_cm" class="num" inputmode="numeric" value="'+esc(c.campaign_months)+'"></div>'
-    +'<div class="f"><label>その間の割引（何％引き・無料で始めるなら 100）</label><input id="c_coff" class="num" inputmode="numeric" value="'+esc(campOff(c))+'"></div>'
+    +'<div class="f"><label>割引する月数（なしは 0）</label><input id="c_cm" class="num" inputmode="numeric" value="'+esc(c.promo?0:c.campaign_months)+'"></div>'
+    +'<div class="f"><label>その間の割引（何％引き・無料で始めるなら 100）</label><input id="c_coff" class="num" inputmode="numeric" value="'+esc(c.promo?0:campOff(c))+'"></div>'
     +'<div class="f"><label>最低契約期間（か月）</label><input id="c_mm" class="num" inputmode="numeric" value="'+esc(c.min_months)+'"></div>'
     +'</div>'
     /* 完全無料（2026-11-01 安田さん「設定で完全無料もできるように」） */
     +'<label style="display:flex;gap:8px;align-items:center;margin:4px 0 10px;font-size:13px;"><input type="checkbox" id="c_free"'+(c.free_forever?' checked':'')+'> <b>完全無料</b>（期間なし・ずっと0円。初期設定代行・オプションもなし。支払い方法の登録も要りません）</label>'
+    +promoHTML('c',c)
     +'<div class="f"><label>メモ</label><textarea id="c_note" rows="2">'+esc(c.note||'')+'</textarea></div>'
     +'<div class="row"><button class="btn" id="save">契約を保存する</button><span class="msg" id="sm"></span></div>'
     +'</div>'
@@ -1778,12 +1779,13 @@ function wizBody(k){
       +'<div class="f"><label>プラン</label><input value="'+esc(planBaseOf().name+'（'+yen(planBaseOf().monthly)+'・税別）')+'" disabled></div>'
       +'<div class="f"><label>ご利用開始日</label><input id="wz_start" type="date" value="'+esc(c.started_on||'')+'"></div>'
       +setupFieldHTML('wz',c)
-      +'<div class="f"><label>割引する月数（なしは 0）</label><input id="wz_cm" class="num" inputmode="numeric" value="'+esc(c.campaign_months)+'"></div>'
-      +'<div class="f"><label>その間の割引（何％引き・無料で始めるなら 100）</label><input id="wz_coff" class="num" inputmode="numeric" value="'+esc(campOff(c))+'"></div>'
+      +'<div class="f"><label>割引する月数（なしは 0）</label><input id="wz_cm" class="num" inputmode="numeric" value="'+esc(c.promo?0:c.campaign_months)+'"></div>'
+      +'<div class="f"><label>その間の割引（何％引き・無料で始めるなら 100）</label><input id="wz_coff" class="num" inputmode="numeric" value="'+esc(c.promo?0:campOff(c))+'"></div>'
       +'<div class="f"><label>最低契約期間（か月）</label><input id="wz_mm" class="num" inputmode="numeric" value="'+esc(c.min_months)+'"></div></div>'
       +optChecksHTML('wz',c)
       +'<div class="grid3">'+lumpSelHTML('wz_lump',c)+'<div class="f"></div><div class="f"></div></div>'
       +'<label style="display:flex;gap:8px;align-items:center;margin:4px 0 10px;font-size:13px;"><input type="checkbox" id="wz_free"'+(c.free_forever?' checked':'')+'> <b>完全無料</b>（期間なし・ずっと0円。初期設定代行・オプションもなし。支払い方法の登録も要りません）</label>'
+      +promoHTML('wz',c)
       +'<div class="wzQuote"><span style="flex:1;min-width:200px;">いまの条件でのひと月の金額 <b class="num">'+yen(q.total||0)+'</b>（税別・在籍 '+esc(d.seats||0)+'名）</span>'
       /* 2026-10-11：入れた条件で金額を出し直す（保存はするが、このステップは済にしない） */
       +'<button class="btn sec sm" id="wzRecalc">入れた条件で金額を出し直す</button><span class="msg" id="wzRM"></span></div>'
@@ -3928,7 +3930,16 @@ function plansHTML(){
 function campOff(c){var m=+c.campaign_months||0,r=+c.campaign_rate;if(!m||!(r>=0&&r<1))return 0;return Math.round((1-r)*100);}
 /* 100％引き＝無料モニター（払う割合 0）。2026-11-01 */
 function campSave(m,off){m=+m||0;off=+off||0;if(!m||off<=0)return {months:0,rate:1};if(off>100)off=100;return {months:m,rate:(100-off)/100};}
-function campText(c){if(c&&c.free_forever)return '完全無料';var m=+c.campaign_months||0,o=campOff(c);return (m&&o)?(m+'か月 '+o+'％引き'):'キャンペーンなし';}
+/* ご契約キャンペーン（2027年3月まで無料・無料期間中は費用なしで解約）と体温計（2026-12-17）。
+   キャンペーンの月数はサーバが使い始めた日から決めるので、ここでは割引の欄を 0 にして送る */
+function promoHTML(p,c){return '<div style="margin:4px 0 10px;padding:10px 12px;border:1px solid #E7DDF7;border-radius:8px;font-size:13px;">'
+  +'<label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="'+p+'_promo"'+(c.promo==='fy2026'?' checked':'')+'> <b>ご契約キャンペーン</b>（2027年3月まで無料・無料期間中は費用なしで解約できる。2027年3月31日までに使い始める園だけ）</label>'
+  +'<div style="font-size:12px;color:#6B6478;margin:4px 0 6px 26px;">入れると、上の「割引する月数」「割引」は使いません。最低契約期間は2027年4月から数えます。初期設定代行の料金は返しません。</div>'
+  +'<div class="f" style="margin-left:26px;max-width:320px;"><label>体温計を貸すときの代金（円・税別。貸さないなら空）</label><input id="'+p+'_thermo" class="num" inputmode="numeric" placeholder="例：4500" value="'+esc(c.thermo_price_yen==null?'':c.thermo_price_yen)+'"></div>'
+  +'<div style="font-size:12px;color:#6B6478;margin:0 0 0 26px;">説明から1週間以内に契約した園に、アカウントを渡すときに貸します。無料期間中に解約したら返してもらい、壊れた・なくした・買い取りの場合はこの代金をもらいます（契約書に載ります）。</div></div>';}
+function promoGet(p){var on=!!($(p+'_promo')&&$(p+'_promo').checked),t=$(p+'_thermo')?$(p+'_thermo').value.trim():'';
+  return {promo:on?'fy2026':'',thermo_price_yen:(on&&t!=='')?+t:''};}
+function campText(c){if(c&&c.free_forever)return '完全無料';if(c&&c.promo==='fy2026')return 'ご契約キャンペーン（2027年3月まで無料'+(+c.thermo_price_yen>0?'・体温計':'')+'）';var m=+c.campaign_months||0,o=campOff(c);return (m&&o)?(m+'か月 '+o+'％引き'):'キャンペーンなし';}
 /* ══ 新しい園の契約の既定値（2026-10-09 安田さんのご依頼）══════════
    園を作ったときに、この値が契約に入る。あとから変えても、すでにある園は変わらない。
    園ごとの条件は、その園の 契約・請求 で自由に直せる。変えられるのは owner だけ */
@@ -4802,8 +4813,9 @@ function wire(){
       plan:'base',options:optChecksGet('c'),lump:lumpGet('c_lump'),
       status:v('c_status'),started_on:v('c_started'),
       monthly_yen:v('c_monthly')===''?'':+v('c_monthly'),
-      campaign_months:campSave(v('c_cm'),v('c_coff')).months,campaign_rate:campSave(v('c_cm'),v('c_coff')).rate,min_months:+v('c_mm'),
+      campaign_months:promoGet('c').promo?0:campSave(v('c_cm'),v('c_coff')).months,campaign_rate:promoGet('c').promo?1:campSave(v('c_cm'),v('c_coff')).rate,min_months:+v('c_mm'),
       free_forever:!!($('c_free')&&$('c_free').checked),
+      promo:promoGet('c').promo,thermo_price_yen:promoGet('c').thermo_price_yen,
       /* 初期設定代行：付ける＝既定の額（入れてあった額があればそのまま）・付けない＝0・一括払いは触らない（2026-11-29） */
       initial_fee_yen:setupFeeGet('c',c,'c_lump'),
       store_fee_percent:v('c_sfee')===''?'':+v('c_sfee'),
@@ -4979,7 +4991,8 @@ function wire(){
     if(+v('wz_cm')>36||+v('wz_coff')>100){say('wzM','割引する月数は 0〜36、割引は 0〜100％で入れてください');return;}
     say('wzM','保存中…',true);
     API.call('PUT','/admin/tenants/'+openId+'/contract',{plan:'base',options:optChecksGet('wz'),lump:lumpGet('wz_lump'),started_on:v('wz_start'),initial_fee_yen:setupFeeGet('wz',(DATA.one&&DATA.one.contract)||{},'wz_lump'),
-        campaign_months:cs.months,campaign_rate:cs.rate,min_months:+v('wz_mm'),free_forever:!!($('wz_free')&&$('wz_free').checked)})
+        campaign_months:promoGet('wz').promo?0:cs.months,campaign_rate:promoGet('wz').promo?1:cs.rate,min_months:+v('wz_mm'),free_forever:!!($('wz_free')&&$('wz_free').checked),
+        promo:promoGet('wz').promo,thermo_price_yen:promoGet('wz').thermo_price_yen})
       .then(function(){return wizFin('hearing')?null:API.call('PUT','/admin/tenants/'+openId+'/onboarding/hearing',{status:'done',note:''});})
       .then(function(){WZ.step=3;GLB_AT=0;render();window.scrollTo(0,0);})
       .catch(function(e){say('wzM',e.message);});
@@ -4989,7 +5002,7 @@ function wire(){
     if(+v('wz_cm')>36){say('wzRM','割引する月数は 0〜36 で入れてください');return;}
     if(+v('wz_coff')>100){say('wzRM','割引は 0〜100％で入れてください');return;}
     var cs=campSave(v('wz_cm'),v('wz_coff'));say('wzRM','計算中…',true);
-    API.call('PUT','/admin/tenants/'+openId+'/contract',{plan:'base',options:optChecksGet('wz'),lump:lumpGet('wz_lump'),started_on:v('wz_start'),initial_fee_yen:setupFeeGet('wz',(DATA.one&&DATA.one.contract)||{},'wz_lump'),campaign_months:cs.months,campaign_rate:cs.rate,min_months:+v('wz_mm'),free_forever:!!($('wz_free')&&$('wz_free').checked)})
+    API.call('PUT','/admin/tenants/'+openId+'/contract',{plan:'base',options:optChecksGet('wz'),lump:lumpGet('wz_lump'),started_on:v('wz_start'),initial_fee_yen:setupFeeGet('wz',(DATA.one&&DATA.one.contract)||{},'wz_lump'),campaign_months:promoGet('wz').promo?0:cs.months,campaign_rate:promoGet('wz').promo?1:cs.rate,min_months:+v('wz_mm'),free_forever:!!($('wz_free')&&$('wz_free').checked),promo:promoGet('wz').promo,thermo_price_yen:promoGet('wz').thermo_price_yen})
       .then(function(){render();}).catch(function(e){say('wzRM',e.message);});
   };
   if($('wzInv'))$('wzInv').onclick=function(){var em=$('wzBillMail').value.trim();
@@ -5156,7 +5169,9 @@ function wire(){
       /* ★2026-11-29 初期設定代行は毎月払いで選ぶオプション。選んでいない園には行を出さない（一括払いは額に含む） */
       +(!c.lump&&+c.initial_fee_yen>0?'・初期設定代行（'+yen(+c.initial_fee_yen)+'・税別）は、契約時に1回いただきます。キャンペーンをお使いの場合もかかります。<br>':'')
       +(c.lump&&LUMP_FALLBACK[c.lump]?('・お支払いは'+esc(lumpInfoOf(c.lump).name)+'（'+yen(lumpInfoOf(c.lump).yen)+'・税別・初期設定代行込み）です。一括払いのご請求は別にお送りします。<br>'):'')
-      +(c.campaign_months?('・ローンチキャンペーン：'+c.campaign_months+'か月間 '
+      +(c.promo==='fy2026'?'・ご契約キャンペーン：2027年3月までご利用料は無料です。無料の期間中は費用なしで解約できます（初期設定代行の料金は返金しません）。最低契約期間は2027年4月から '+(c.min_months||6)+'か月です。<br>'
+        +(+c.thermo_price_yen>0?'・体温計：アカウントのお渡しのときにお貸しします。無料期間中に解約の場合はご返却ください（破損・紛失・買取りは '+yen(+c.thermo_price_yen)+'・税別）。<br>':''):'')
+      +(!c.promo&&c.campaign_months?('・ローンチキャンペーン：'+c.campaign_months+'か月間 '
         +Math.round((1-(+c.campaign_rate||0))*100)+'%OFF。キャンペーン後の最低契約期間は '
         +(c.min_months||6)+'か月です。<br>'):'')
       +'・園児の名簿の移行は30人まで無料です。30人を超える分は30人ごとに 10,000円（税別）で、この見積りには入っていません。<br>'
