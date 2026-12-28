@@ -7557,7 +7557,7 @@ function buildNav(){
   keep.forEach(function(a){nav.appendChild(a);});
   /* 中の機能をひらいたままにしておくマスの控え。控えが無いときは全部ひらく */
   var subOpen=stGet('navSubOpen',null);
-  var folds=[];
+  var folds=[],top=[];
   egNav().forEach(function(g){
     var lb=document.createElement('div');
     lb.className='nav-label';lb.textContent=g.cat;
@@ -7615,13 +7615,17 @@ function buildNav(){
         saveSubOpen();
       };
       lab.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();lab.click();}};
-      any.push(lab);any.push(box);
+      if(x.navTop){top.push(lab);top.push(box);}
+      else{any.push(lab);any.push(box);}
       folds.push({lab:lab,box:box,open:subOpen?(subOpen.indexOf(x.k)>-1):true});
     });
     if(!any.length)return;
     nav.appendChild(lb);
     any.forEach(function(a){nav.appendChild(a);});
   });
+  /* navTop の付いたマス（未来WA）を「Miralinkメニュー」のすぐ下へ（2026-12-28 Remi さん「メインメニューの次に持っていきたい」） */
+  var mn=nav.querySelector('a[data-go="menu"]'),before=mn?mn.nextSibling:nav.firstChild;
+  top.forEach(function(a){nav.insertBefore(a,before);});
   /* 開け閉めは、サイドバーに並べ終わってから決める（高さを測るため） */
   folds.forEach(function(f){setGrp(f.lab,f.box,f.open,true);});
   nav.removeAttribute('data-grouped');
@@ -8423,7 +8427,8 @@ var EG_NAV=[
      {p:'deliveries', l:'定期配信スケジュール', navHide:true, homeHide:true},
      {p:'templates', l:'配信テンプレート', navHide:true, homeHide:true}]},
    /* 写真販売は未来WAの中へ（2026-09-26 安田さんのご指示） */
-   {k:'wa',      l:'未来WA',    i:'ic:73',si:'cast', c:'#C43478', bg:'#FDECF4', sub:[
+   /* サイドバーでは「Miralinkメニュー」のすぐ下に出す（navTop・2026-12-28 Remi さん）。メニュー画面のマスの場所はそのまま */
+   {k:'wa',      l:'未来WA',    i:'ic:73',si:'cast', c:'#C43478', bg:'#FDECF4', navTop:true, sub:[
      {p:'wastore',   l:'未来WA'},
      {p:'photosale', l:'写真販売'}]},
    /* ★「未入力書類」はここ（連絡・配信の並び）の単独の行だったが、日々の記録の抜けを見る画面なので
@@ -17511,6 +17516,15 @@ var EN_DICT={
 'まだ数えていません。':'Not counted yet.',
 '読み込めませんでした':'Could not load',
 '写真を選んでください':'Please select photos',
+'200〜300枚を1回で選んで大丈夫です。終わるまで、この画面を開いたままにしてください。':'You can select 200–300 photos at once. Keep this screen open until it finishes.',
+'入らなかった写真をもう一度送る':'Resend photos that failed',
+'{0}枚を選びました。「アップロードする」を押してください':'{0} photos selected. Tap "Upload."',
+'{0}枚を選びました。このイベントに入るのはあと{1}枚です':'{0} photos selected. This event has room for {1} more.',
+'{0} / {1} 枚め…':'Photo {0} of {1}…',
+'{0}枚アップロードしました':'{0} photos uploaded',
+'{0}枚アップロードしました／{1}枚は入りませんでした（{2}）':'{0} uploaded / {1} failed ({2})',
+'販売用は長辺{0}px（L判・{1}L判の印刷に十分）、見本には透かしを入れます。':'Sale copies are {0}px on the long edge (enough for L and {1}L prints); previews are watermarked.',
+'いまは{0}つのイベントに{1}枚までアップロードできます（写真の置き場を移すまでの、試しの上限です）。':'Each event can hold up to {1} photos for now (a trial limit until photo storage is moved).',
 '写真販売のお知らせ（':'Photo Sales Notice (',
 'だけが表示されます。':'is all that’s shown.',
 '前日リマインドメール':'Day-before reminder email',
@@ -23653,6 +23667,11 @@ function psLive(){
 }
 function psYen(n){ return '¥'+String(n==null?0:n).replace(/\B(?=(\d{3})+(?!\d))/g,','); }
 
+/* data:…;base64, の中身の大きさ（バイト） */
+function psBytes(d){
+  var b=String(d||'').split(',')[1]||'';
+  return Math.floor(b.length*3/4)-(/==$/.test(b)?2:/=$/.test(b)?1:0);
+}
 /* 画像を縮める。透かしを入れるときは、斜めに園名を敷く。 */
 function psShrink(file,edge,mark,done){
   var img=new Image(), url=URL.createObjectURL(file);
@@ -23684,7 +23703,13 @@ function psShrink(file,edge,mark,done){
         g.restore();
       }
       URL.revokeObjectURL(url);
-      done(cv.toDataURL('image/jpeg',mark?0.72:0.88), cw, ch);
+      /* サーバが受け取れるのは販売用2MB・見本400KBまで。細かい写真は超えて断られるので、入る大きさになるまで画質を少しずつ下げる（2026-12-28） */
+      var max=(mark?390:2000)*1024,q=mark?0.72:0.88,out=cv.toDataURL('image/jpeg',q);
+      while(psBytes(out)>max&&q>0.4){q-=0.08;out=cv.toDataURL('image/jpeg',q);}
+      /* ★iPhone は画像の下書き（canvas）に使える量に上限がある。使い終わったらすぐ空にしないと、
+         何十枚も続けたところで画像が作れなくなる */
+      cv.width=0;cv.height=0;
+      done(out.length>100?out:null, cw, ch);
     }catch(e){ URL.revokeObjectURL(url); done(null); }
   };
   img.onerror=function(){ URL.revokeObjectURL(url); done(null); };
@@ -23976,16 +24001,19 @@ function psDrawOne(s){
         +'公開にしても、公開はじめの日までは「公開待ち」で、保護者には見えません。</div></div>';
       h+='<div class="card" style="margin-bottom:14px;"><h3>'+ic('fileplus')+'写真をアップロードする</h3>'
         +'<div class="muted" style="margin:-4px 0 11px;font-size:12.5px;line-height:1.9;">'
-        +'まとめて選べます。<b>この画面で縮めてから送る</b>ので、写真そのものがそのまま外へ出ることはありません。'
-        +'販売用は長辺'+PS_SELL_EDGE+'px（L判・2L判の印刷に十分）、見本には透かしを入れます。</div>'
-        +'<input type="file" id="psFiles" accept="image/jpeg,image/png" multiple style="font-size:13px;">'
+        /* 1文ずつ箱を分ける。文の途中に太字があると、英語にしたとき日本語が残る */
+        +'<span>まとめて選べます。</span><br><span>この画面で縮めてから送るので、写真そのものがそのまま外へ出ることはありません。</span><br>'
+        +'<span>販売用は長辺'+PS_SELL_EDGE+'px（L判・2L判の印刷に十分）、見本には透かしを入れます。</span><br>'
+        +'200〜300枚を1回で選んで大丈夫です。終わるまで、この画面を開いたままにしてください。</div>'
+        +'<input type="file" id="psFiles" accept="image/jpeg,image/png" multiple style="font-size:13px;"'+(PS.busy?' disabled':'')+'>'
         +'<div style="display:flex;gap:10px;align-items:center;margin-top:11px;flex-wrap:wrap;">'
-        +'<button class="btn btn-primary btn-sm" id="psUp">アップロードする</button>'
-        +'<span class="muted" id="psUpM" style="font-size:12px;">'+esc(PS.msg||'')+'</span></div>'
+        +'<button class="btn btn-primary btn-sm" id="psUp"'+(PS.busy?' disabled':'')+'>アップロードする</button>'
+        +(!PS.busy&&psLeft(e).length?'<button class="btn btn-sm" id="psUpAgain">入らなかった写真をもう一度送る</button>':'')
+        +'<span class="muted" id="psUpM" role="status" style="font-size:12px;">'+esc(PS.msg||'')+'</span></div>'
         +'<div style="background:var(--line2);border-radius:6px;height:8px;margin-top:10px;display:'+(PS.busy?'block':'none')+';" id="psBarWrap">'
-        +'<div id="psBar" style="background:var(--teal);height:8px;border-radius:6px;width:0%;"></div></div>'
+        +'<div id="psBar" style="background:var(--teal);height:8px;border-radius:6px;width:'+(PS.busy?(PS.pct||0):0)+'%;"></div></div>'
         +'<div class="muted" style="font-size:11.5px;margin-top:9px;line-height:1.75;">'
-        +'いまは1つのイベントに<b>'+(PS.limit||400)+'枚</b>までアップロードできます（写真の置き場を移すまでの、試しの上限です）。</div></div>';
+        +'いまは1つのイベントに'+(PS.limit||400)+'枚までアップロードできます（写真の置き場を移すまでの、試しの上限です）。</div></div>';
     }
     /* 写真の一覧は、アップロードのすぐ下（2026-09-25 安田さんのご指示） */
     h+='<div class="card"><h3>写真 '+n+'枚</h3>'
@@ -24112,7 +24140,7 @@ function psKidsWire(s,e){
 
 /* ── 配線 ─────────────────────────────── */
 function psWireOne(s,e,boss){
-  $('#psBack').onclick=function(){ PS.ev=null; PS.photos=null; PS.list=null; PS.msg=''; PS.saved=''; renderPhotoSale(); };
+  $('#psBack').onclick=function(){ PS.ev=null; PS.photos=null; PS.list=null; if(!PS.busy)PS.msg=''; PS.saved=''; renderPhotoSale(); };
   s.querySelectorAll('[data-pstab]').forEach(function(c){c.onclick=function(){PS.tab=c.getAttribute('data-pstab');PS.saved='';if(PS.tab==='sales')PS.sales=null;if(PS.tab==='kids')PS.kids=null;renderPhotoSale();};});
 
   var ck=$('#psCopyKey');if(ck)ck.onclick=function(){
@@ -24148,12 +24176,8 @@ function psWireOne(s,e,boss){
   };
 
   /* 見本を1枚ずつ取りに行く。まとめて返すと重いので、出ている分だけ。 */
-  s.querySelectorAll('[data-psimg]').forEach(function(im){
-    var id=im.getAttribute('data-psimg');
-    API.blob('/school/photos/photos/'+id+'/preview')
-      .then(function(b){ im.src=URL.createObjectURL(b); })
-      .catch(function(){ im.alt='読み込めませんでした'; });
-  });
+  /* ★300枚あると、開いたとたんに300枚ぶんを一度に取りに行っていた。画面に近づいたものから、6枚ずつ取る（2026-12-28） */
+  psThumbs(s.querySelectorAll('[data-psimg]'));
 
   s.querySelectorAll('[data-psdel]').forEach(function(b){b.onclick=function(){
     if(!confirm('この写真を消します。よろしいですか。'))return;
@@ -24162,45 +24186,123 @@ function psWireOne(s,e,boss){
       .catch(function(err){ alert(err.message); });
   };});
 
-  if($('#psUp'))$('#psUp').onclick=function(){ psUpload(e); };
+  if($('#psUp'))$('#psUp').onclick=function(){
+    var inp=$('#psFiles');psUpload(e,inp&&inp.files?[].slice.call(inp.files):[]);
+  };
+  if($('#psUpAgain'))$('#psUpAgain').onclick=function(){psUpload(e,psLeft(e));};
+  /* 選んだ枚数をその場で伝える。★選んだあとも、前に出した「写真を選んでください」が残り、
+     20枚しか選べないように見えていた（2026-12-28 Remi さん） */
+  if($('#psFiles'))$('#psFiles').onchange=function(){
+    var n=this.files?this.files.length:0,room=psRoom();
+    psUpSay(!n?'':n>room?n+'枚を選びました。このイベントに入るのはあと'+room+'枚です':n+'枚を選びました。「アップロードする」を押してください');
+  };
+}
+function psThumbs(list){
+  var wait=[],run=0;
+  function next(){
+    while(run<6&&wait.length){run++;load(wait.shift());}
+  }
+  function load(im){
+    API.blob('/school/photos/photos/'+im.getAttribute('data-psimg')+'/preview')
+      .then(function(b){
+        var u=URL.createObjectURL(b);
+        im.onload=im.onerror=function(){URL.revokeObjectURL(u);};
+        im.src=u;
+      })
+      .catch(function(){ im.alt='読み込めませんでした'; })
+      .then(function(){run--;next();});
+  }
+  var io=typeof IntersectionObserver==='function'?new IntersectionObserver(function(es){
+    es.forEach(function(x){if(x.isIntersecting){io.unobserve(x.target);wait.push(x.target);}});next();
+  },{rootMargin:'400px'}):null;
+  [].forEach.call(list,function(im){if(io)io.observe(im);else wait.push(im);});
+  next();
 }
 
-/* 写真をアップロードする。1枚ずつ、縮めて透かしを入れて送る。 */
-function psUpload(e){
-  var inp=$('#psFiles');
-  var files=inp&&inp.files?[].slice.call(inp.files):[];
-  if(!files.length){ $('#psUpM').textContent='写真を選んでください'; return; }
+/* 写真をアップロードする。1枚ずつ、縮めて透かしを入れて送る。
+   200〜300枚を続けて送れるように（2026-12-28 Remi さん）
+   ・電波が一瞬切れても、間をおいて3回まで送り直す
+   ・それでも入らなかった写真は覚えておき、「もう一度送る」でその分だけ送る
+   ・送っているあいだは、スマホの画面が自動で消えないようにする（対応している機種だけ）
+   ・送っている途中でほかの画面を開いても止まらない（★以前は進みぐあいの欄が無くなったところで止まり、
+     そのあと読み込み直すまで、二度と送れなくなっていた） */
+function psRoom(){return Math.max(0,(PS.limit||400)-(PS.photos||[]).length);}
+function psLeft(e){return PS.left&&PS.left.ev===e.id?PS.left.files:[];}
+function psUpSay(t){
+  if(PS.busy)PS.msg=t;   /* 選んだ枚数などの案内は、描き直したら消す（ファイルの欄も空に戻るため） */
+  var m=$('#psUpM');if(m)m.textContent=t;
+  var b=$('#psBar');if(b&&PS.busy)b.style.width=(PS.pct||0)+'%';
+}
+function psAwake(on){
+  try{
+    if(on){if(navigator.wakeLock)navigator.wakeLock.request('screen').then(function(l){if(PS.busy)PS.lock=l;else l.release();},function(){});}
+    else if(PS.lock){PS.lock.release();PS.lock=null;}
+  }catch(x){}
+}
+/* スマホは、ほかのアプリに移ると「画面を消さない」が外れる。戻ってきたら掛け直す */
+document.addEventListener('visibilitychange',function(){if(PS.busy&&!document.hidden)psAwake(true);});
+/* 送っている途中でページを閉じようとしたら、ひとこと聞く */
+window.addEventListener('beforeunload',function(ev){if(PS.busy){ev.preventDefault();ev.returnValue='';}});
+/* 1枚を送る。つながらない・サーバ側の失敗（500番台）のときだけ、2秒・5秒・10秒あけて送り直す。
+   ★返事だけが届かなかったときは、写真はもう入っている。送り直す前に一覧を見て、同じ大きさの新しい写真があれば入ったものとする
+     （見ないと、同じ写真が2枚並ぶ） */
+function psSend(e,body,known){
+  var waits=[2000,5000,10000],k=0,size=psBytes(body.data);
+  function go(){
+    return API.call('POST','/school/photos/events/'+e.id+'/photos',body).then(function(j){
+      known[j.photo.id]=1;
+    },function(err){
+      if((err.status&&err.status<500)||!API.token()||k>=waits.length)throw err;
+      return new Promise(function(r){setTimeout(r,waits[k++]);}).then(function(){
+        return API.call('GET','/school/photos/events/'+e.id+'/photos').then(function(j){
+          var hit=(j.photos||[]).filter(function(p){return !known[p.id]&&+p.size===size;})[0];
+          if(hit){known[hit.id]=1;return true;}
+        },function(){});
+      }).then(function(done){return done?undefined:go();});
+    });
+  }
+  return go();
+}
+function psUpload(e,files){
   if(PS.busy)return;
-  PS.busy=true;
-  var wrap=$('#psBarWrap'), bar=$('#psBar');
-  if(wrap)wrap.style.display='block';
+  if(!files.length){ psUpSay('写真を選んでください'); return; }
+  var room=psRoom();
+  if(files.length>room){
+    if(!room){alert('このイベントは、いま入れられる枚数（'+(PS.limit||400)+'枚）に達しています。');return;}
+    if(!confirm('このイベントに入るのは、あと'+room+'枚です。選んだ'+files.length+'枚のうち、はじめの'+room+'枚を送ります。よろしいですか。'))return;
+    files=files.slice(0,room);
+  }
+  PS.busy=true; PS.pct=0; PS.left=null;
+  var known={};(PS.photos||[]).forEach(function(p){known[p.id]=1;});
+  psAwake(true);
+  ['#psUp','#psFiles','#psUpAgain'].forEach(function(q){var x=$(q);if(x)x.disabled=true;});
+  var wrap=$('#psBarWrap');if(wrap)wrap.style.display='block';
   /* ★ここだけ settings.schoolName という、どこにも入らない鍵を見ていたので、いつも「見本」になっていた。
      園名は1つ（schoolNameFixed）にそろえる（2026-09-21 安田さんのご指示）。 */
   var mark=schoolNameFixed()||'見本';
-  var i=0, okN=0, ngN=0, lastErr='';
-
+  var i=0, okN=0, left=[], lastErr='';
+  function ng(msg){ left.push(files[i]); lastErr=msg; i++; step(); }
+  function finish(){
+    PS.busy=false; PS.pct=0; PS.list=null; psAwake(false);
+    PS.left=left.length?{ev:e.id,files:left}:null;
+    PS.msg=okN+'枚アップロードしました'+(left.length?('／'+left.length+'枚は入りませんでした（'+lastErr+'）'):'');
+    if(PS.ev&&PS.ev.id===e.id){ PS.photos=null; renderPhotoSale(); }
+    else{ PS.msg=''; if(left.length)alert('「'+e.name+'」の写真 '+left.length+'枚が入りませんでした。イベントを開くと、もう一度送れます。'); }
+  }
   function step(){
-    if(i>=files.length){
-      PS.busy=false; PS.photos=null; PS.list=null;
-      PS.msg=okN+'枚アップロードしました'+(ngN?('／'+ngN+'枚は入りませんでした（'+lastErr+'）'):'');
-      if(inp)inp.value='';
-      renderPhotoSale();
-      return;
-    }
+    if(i>=files.length){finish();return;}
+    /* ログインが切れたら、残りは送っても断られるだけなので、そこで止めて残りを覚えておく */
+    if(!API.token()){left=left.concat(files.slice(i));lastErr='ログインが切れました';finish();return;}
     var f=files[i];
-    $('#psUpM').textContent=(i+1)+' / '+files.length+' 枚め…';
-    if(bar)bar.style.width=Math.round(i/files.length*100)+'%';
-
+    PS.pct=Math.round(i/files.length*100);
+    psUpSay((i+1)+' / '+files.length+' 枚め…');
     psShrink(f,PS_SELL_EDGE,null,function(sell,w,h){
-      if(!sell){ ngN++; lastErr='画像として読めませんでした'; i++; step(); return; }
+      if(!sell){ ng('画像として読めませんでした'); return; }
       psShrink(f,PS_PREV_EDGE,mark,function(prev){
-        if(!prev){ ngN++; lastErr='見本を作れませんでした'; i++; step(); return; }
+        if(!prev){ ng('見本を作れませんでした'); return; }
         psFaces(f,function(nf){
-          API.call('POST','/school/photos/events/'+e.id+'/photos',
-            {data:sell,preview:prev,w:w,h:h,faces:nf,category:'その他'})
-            .then(function(){ okN++; })
-            .catch(function(err){ ngN++; lastErr=err.message; })
-            .then(function(){ i++; step(); });
+          psSend(e,{data:sell,preview:prev,w:w,h:h,faces:nf,category:'その他'},known)
+            .then(function(){ okN++; i++; step(); },function(err){ ng(err.message); });
         });
       });
     });
