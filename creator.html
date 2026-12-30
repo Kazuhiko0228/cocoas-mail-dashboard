@@ -2299,8 +2299,16 @@ var ME_NOTIFY=[['ev','イベント申込み'],['order','商品の注文'],['msg'
 var meDel=false;       /* アカウント削除の確かめを開いているか */
 var meEdit=null;       /* 保存を押すまでの打ちかけ */
 function meNow(){if(!meEdit)meEdit=JSON.parse(JSON.stringify(me()));return meEdit;}
+/* 比べるための形。空の欄は「無い」と同じに扱い、並び順もそろえる。
+   ★そのまま比べていたので、あとから足した欄（活動名など）がまだ無い園の記録では、
+     何も変えていないのに「保存していない変更があります」と毎回出ていた。 */
+function meFlat(o){
+  if(!o||typeof o!=='object')return o==null?'':String(o);
+  if(Array.isArray(o))return o.join('|');
+  return Object.keys(o).sort().map(function(k){var v=meFlat(o[k]);return v===''?'':k+'='+v+';';}).join('');
+}
 function meDirty(){try{meCollect();}catch(e){}
-  return !!meEdit&&JSON.stringify(meEdit)!==JSON.stringify(me());}
+  return !!meEdit&&meFlat(meEdit)!==meFlat(me());}
 function meField(id,k,label,type,ph,hint){
   var v=meNow()[k];
   return '<div class="field"><label>'+esc(label)+'</label><input id="'+id+'" data-me="'+k+'" type="'+(type||'text')+'" value="'+esc(v==null?'':v)+'"'
