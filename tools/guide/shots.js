@@ -190,8 +190,13 @@ async function wizTo(page, key) {
 
   /* 保護者の招待 */
   await page.evaluate(() => { obPrep(['wastore', '保護者アカウント新規発行']); go('wastore'); }); await wait(page, 2500);
-  await page.evaluate(() => { var c = document.getElementById('waPaCard'); if (c) c.scrollIntoView({ block: 'start' }); window.scrollBy(0, -70); });
-  await mark(page, '#paInvGo'); await shot(page, 'g-06b-parent-account.jpg', '#waPaCard', 8); await mark(page, null);
+  /* ★2026-12-04 に登録用QR・招待メール・紙の発行が1つのカード（waAcctCard）にまとまったのに、ここは前のカード（waPaCard）を
+       探していて、通しで撮れず途中で止まっていた（2027-01-01）。右下の丸いボタンは一覧に重なるので、撮るあいだだけ隠す */
+  await page.waitForSelector('#waaQrAll', { timeout: 20000 });
+  await page.evaluate(() => { document.getElementById('aiFab').style.visibility = 'hidden'; document.getElementById('waAcctCard').scrollIntoView({ block: 'start' }); window.scrollBy(0, -70); });
+  await mark(page, '#waaQrAll'); await shot(page, 'g-06a-join-qr.jpg', '#waAcctCard', 8); await mark(page, null);
+  await page.click('#waaSelAll'); await wait(page, 600);
+  await mark(page, '#waaInv'); await shot(page, 'g-06b-parent-account.jpg', '#waAcctCard', 8); await mark(page, null);
   const kid = await page.evaluate(() => { var k = enrolled()[0]; return k ? k.id : null; });
   /* 案内の紙の二次元コードと URL は、本番の住所（mirai-wa.com）で写す。手元で撮ると localhost が写るため */
   await page.evaluate(() => { window.waAppUrl = function () { return 'https://mirai-wa.com/?tenant=sakura-hoikuen'; }; });
@@ -199,7 +204,8 @@ async function wizTo(page, key) {
   await wait(page, 1800);
   await mark(page, '#wagPrint'); await shot(page, 'g-06c-guide-sheet.jpg', '#modalRoot .modal-bg:last-child .modal', 10); await mark(page, null);
   await page.evaluate(() => { document.querySelector('#modalRoot .modal-bg:last-child').remove(); });
-  await page.click('#paInvGo'); await wait(page, 2500);
+  await page.click('#waaInv'); await wait(page, 2500);
+  await page.evaluate(() => { document.getElementById('aiFab').style.visibility = ''; });
 
   /* 保育料のカード払い */
   await page.evaluate(() => { go('billing'); }); await wait(page, 1500);
