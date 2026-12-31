@@ -2702,6 +2702,7 @@ function waDownloadReady(p){
   return p ? WDL.canSell(p.id) : true;
 }
 function waDownloadNote(p){
+  if(waIos())return '';                      /* iPhone のアプリでは購入の話をしない（waIos の説明） */
   if(waInApp())return waInAppSaleNote('ダウンロード教材');
   var connected=WAPI.online();
   return '<div class="card" style="border-left:3px solid var(--o);">'
@@ -3532,7 +3533,7 @@ function linkHTML(){
     +[['📮','園からのおたより・デイリーレポートが届く'],['💬','先生と直接やりとりできる'],
       ['📅','欠席・遅刻・送迎時間の変更をアプリから連絡できる'],['🌱','身長・体重の記録が見られる'],
       ['📁','Miralink File（園からの書類と記入例）がいつでも見られる'],['🧾','保育料のご請求の確認とカード払い'],
-      ['📷','園の行事の写真を見て、買える']]
+      ['📷',waIos()?'園の行事の写真が見られる':'園の行事の写真を見て、買える']]
       .map(function(x){return '<div style="display:flex;gap:10px;align-items:center;font-size:13.5px;">'
         +'<span style="font-size:19px;">'+x[0]+'</span>'+esc(x[1])+'</div>';}).join('')
     +'</div>'
@@ -3587,7 +3588,7 @@ function photoHTML(c){
   var h='<div class="card"><h2 class="sec sec-c">📷 写真</h2>'
     +'<div class="muted" style="font-size:12.5px;line-height:1.9;margin-bottom:12px;">'
     +'園からお配りした<b>認証キー</b>を入れると、その行事の写真が並びます。'
-    +'お渡しするのは<b>写真データ</b>です。プリントはご家庭でお願いします。</div>'
+    +(waIos()?'':'お渡しするのは<b>写真データ</b>です。プリントはご家庭でお願いします。')+'</div>'
     +'<div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;">'
     +'<input id="wphKey" placeholder="0-0000-0000" inputmode="numeric" autocapitalize="none" '
     +'style="flex:1;min-width:150px;letter-spacing:.06em;font-weight:700;">'
@@ -3602,12 +3603,12 @@ function photoHTML(c){
         +'<div style="font-weight:800;font-size:13.5px;">'+esc(e.name)+'</div>'
         +'<div class="muted" style="font-size:11.8px;margin-top:2px;line-height:1.7;">'
         +(e.shot_on?wphDate(e.shot_on)+' 撮影　':'')+e.photo_count+'枚'
-        +(e.open_to?'<br>販売は '+wphDate(e.open_to)+' まで':'')
+        +(e.open_to?'<br>'+(waIos()?'公開は ':'販売は ')+wphDate(e.open_to)+' まで':'')
         +'</div></div>'
         +(e.open
           ? '<button class="btn" data-wphopen="'+esc(e.id)+'" style="flex:none;">写真を見る</button>'
           : '<span class="muted" style="font-size:12px;">'
-            +(e.status==='販売終了'?'販売は終了しました':'まだ公開されていません')+'</span>')
+            +(e.status==='販売終了'?(waIos()?'公開は終了しました':'販売は終了しました'):'まだ公開されていません')+'</span>')
         +'</div>';
     }).join('')+'</div>';
   } else {
@@ -3623,6 +3624,14 @@ function photoHTML(c){
    ★12/13 にいったんアプリでは買うところを丸ごと隠したが、これに替えた。
    ダウンロード教材は、アプリでは申し込めないまま（12/13 のA案のまま）。 */
 function waInApp(){ return !!window.MIRA_APP; }
+/* iPhone のアプリの中か（2027-01-01 安田さんのご判断）。
+   App Store の決まり（3.1.1・3.1.3）で、デジタルの写真をアプリの外で売るとき、アプリの中には
+   「購入する」も、値段も、「ブラウザで買えます」の一言も置けない。買った写真をアプリで受け取らせるのも、
+   同じ写真をアプリ内課金で売っていないとできない（3.1.3(b)）。
+   ★なので iPhone のアプリでは写真を見るところまで。購入と受け取りはブラウザ版で行い、そのご案内は
+     園からのメール・チラシ（アプリの外）で届ける。ここに購入の案内を足すと審査で落ちるので足さない。
+     Android のアプリとブラウザ版は、これまでどおり。 */
+function waIos(){ return !!(window.MIRA_APP&&window.MIRA_APP.platform==='ios'); }
 function wphBrowserUrl(evId,ids){
   var ok=function(v){return String(v).replace(/[^A-Za-z0-9_-]/g,'').slice(0,64);};
   return 'https://mirai-wa.com/?photo=1&ev='+encodeURIComponent(ok(evId))
@@ -3635,6 +3644,22 @@ function waInAppSaleNote(what){
     +'お求めずみのものは、アプリでもダウンロードできます。</div></div>';
 }
 
+/* iPhone のアプリで、イベントを1つ開いたところ。写真を見るだけ（値段・選ぶ印・購入・受け取りは出さない。waIos の説明） */
+function photoViewHTML(e,ps){
+  return '<button class="pback" id="wphBack">‹ もどる</button>'
+    +'<div class="card"><h2 class="sec sec-c" style="margin-top:0;">'+esc(e.name)+'</h2>'
+    +'<div class="muted" style="font-size:12.5px;line-height:1.9;">'
+    +(e.shot_on?wphDate(e.shot_on)+' 撮影　／　':'')+ps.length+'枚'
+    +(e.open_to?'<br>公開は '+wphDate(e.open_to)+' まで':'')+'</div></div>'
+    +'<div class="card"><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:9px;">'
+    +ps.map(function(p){
+      return '<div style="text-align:center;"><img data-wphimg="'+esc(p.id)+'" alt="写真 '+p.seq+'" '
+        +'style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:9px;display:block;background:var(--line2,#eee);">'
+        +'<div style="font-size:10px;color:var(--muted,#777);margin-top:3px;font-variant-numeric:tabular-nums;">'
+        +('0000'+p.seq).slice(-5)+'</div></div>';
+    }).join('')+'</div></div>';
+}
+
 /* イベントを1つ開いたところ（写真を選んで買う） */
 function photoPageHTML(){
   var e=WPH.ev, ps=WPH.photos;
@@ -3642,6 +3667,7 @@ function photoPageHTML(){
     return '<button class="pback" id="wphBack">‹ もどる</button>'
       +'<div class="card"><div class="muted">読み込んでいます…</div></div>';
   }
+  if(waIos())return photoViewHTML(e,ps);
   var yen=parseInt((e.prices||{}).data,10)||0;
   var n=0; Object.keys(WPH.pick).forEach(function(k){ if(WPH.pick[k])n++; });
   var bought=ps.filter(function(p){return p.bought;}).length;
@@ -4848,7 +4874,7 @@ var EN_DICT={
 '信頼度':'Trust',
 'あなた':'You',
 'テスト':'Test',
-'販売は':'On sale until',
+'販売は':'On sale until','公開は':'Available until','公開は終了しました':'No longer available','園の行事の写真が見られる':'See photos from school events','「写真」では、園の行事の写真を見ることができます。':'In “Photos” you can see photos from school events.',
 '男・女':'Male / Female',
 'ご連絡':'Message',
 '出品中':'Listed',
@@ -8849,7 +8875,7 @@ var WA_HELP={
     tips:[]};
   if(H.me){
     H.me.steps=['上から順に、お子さまの情報・保育料のご請求・写真・身体記録・所属スクールが並びます。',
-      '写真は、園の行事の写真を見て、買うことができます。',
+      waIos()?'「写真」では、園の行事の写真を見ることができます。':'写真は、園の行事の写真を見て、買うことができます。',
       '園から届いた書類（Miralink File）は「お知らせ」タブにあります。',
       'お子さまの写真の横の「写真を登録」から、アイコンの写真を選べます。未来WA のアイコンにだけ使います。',
       'いちばん上の「機能設定」で、利用規約・健康に関する情報の同意、お知らせの受け取り、ご利用状況の記録、サーバとの同期、アカウントの削除を確かめられます。'];
