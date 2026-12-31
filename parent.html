@@ -3607,6 +3607,10 @@ function photoHTML(c){
         +'</div></div>'
         +(e.open
           ? '<button class="btn" data-wphopen="'+esc(e.id)+'" style="flex:none;">写真を見る</button>'
+          /* 期間が過ぎても、買った写真は受け取れる。iPhone のアプリでは受け取りを出さない（waIos の説明）。
+             ★以前は開くボタンが出ず、「期間が過ぎたあともダウンロードできます」の案内どおりにできなかった（2027-01-01） */
+          : (e.bought_count>0&&!waIos())
+          ? '<button class="btn sec" data-wphopen="'+esc(e.id)+'" style="flex:none;">買った写真を受け取る</button>'
           : '<span class="muted" style="font-size:12px;">'
             +(e.status==='販売終了'?(waIos()?'公開は終了しました':'販売は終了しました'):'まだ公開されていません')+'</span>')
         +'</div>';
@@ -3678,8 +3682,8 @@ function photoPageHTML(){
     +'<div class="card"><h2 class="sec sec-c" style="margin-top:0;">'+esc(e.name)+'</h2>'
     +'<div class="muted" style="font-size:12.5px;line-height:1.9;">'
     +(e.shot_on?wphDate(e.shot_on)+' 撮影　／　':'')+ps.length+'枚'
-    +'　／　1枚 '+wphYen(yen)+'（税込）'
-    +(e.open_to?'<br>販売は '+wphDate(e.open_to)+' までです。'
+    +(WPH.closed?'':'　／　1枚 '+wphYen(yen)+'（税込）')
+    +(WPH.closed?'<br>販売は終了しました':e.open_to?'<br>販売は '+wphDate(e.open_to)+' までです。'
       +'<b>お求めいただいた写真は、そのあともダウンロードできます。</b>':'')
     +'</div>'
     +(bought?'<div class="muted" style="font-size:12px;margin-top:7px;">'
@@ -3714,6 +3718,7 @@ function photoPageHTML(){
     }).join('')
     +'</div></div>';
 
+  if(WPH.closed)return h;   /* 期間が過ぎたあとは、受け取るだけ */
   /* お試し・テスト決済の札。本番では何も出ない。 */
   h+=payNoteHTML();
   /* お支払いページへ移ったまま戻っていないぶんがあるときは、新しく買わせず、続けるかやめるかを選んでもらう。
@@ -3848,7 +3853,7 @@ function wirePhoto(c){
 function wphLoad(){
   if(!WPH.open)return;
   WAPI.call('GET','/parent/photo-events/'+WPH.open+'/photos').then(function(j){
-    WPH.ev=j.event; WPH.photos=j.photos||[]; render();
+    WPH.ev=j.event; WPH.photos=j.photos||[]; WPH.closed=!!j.closed; render();
   }).catch(function(e){
     WPH.open=null; WPH.photos=null; toast(e.message); render();
   });
@@ -4874,7 +4879,7 @@ var EN_DICT={
 '信頼度':'Trust',
 'あなた':'You',
 'テスト':'Test',
-'販売は':'On sale until','公開は':'Available until','公開は終了しました':'No longer available','園の行事の写真が見られる':'See photos from school events','「写真」では、園の行事の写真を見ることができます。':'In “Photos” you can see photos from school events.',
+'販売は':'On sale until','買った写真を受け取る':'Download purchased photos','公開は':'Available until','公開は終了しました':'No longer available','園の行事の写真が見られる':'See photos from school events','「写真」では、園の行事の写真を見ることができます。':'In “Photos” you can see photos from school events.',
 '男・女':'Male / Female',
 'ご連絡':'Message',
 '出品中':'Listed',
